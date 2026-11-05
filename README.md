@@ -1,11 +1,11 @@
-# JobPilot AI 🚀
+# JobPilot AI 
 
 > **Autonomous Generative AI Career Matching & Application Platform**  
 > Powered by Google Cloud Agent Development Kit (ADK), Vertex AI Search & Grounding, Gemini 2.5 Flash, and an Apple-aesthetic single-page interface.
 
 ---
 
-## 🌟 Key Capabilities
+##  Key Capabilities
 
 1. **Real-Time Live Web Job Search Grounding**  
    Searches active job listings directly across LinkedIn, Indeed, and company career portals grounded with Google Search.
@@ -27,7 +27,7 @@
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
                                   +----------------------------+
@@ -56,7 +56,7 @@
 
 ---
 
-## 📦 Project Structure
+##  Project Structure
 
 ```
 .
@@ -74,7 +74,7 @@
 
 ---
 
-## 🚀 Getting Started
+##  Getting Started
 
 ### 1. Prerequisites
 - Python 3.10+
@@ -113,9 +113,9 @@ cp service_account.example.json service_account.json
 
 ---
 
-## 🖥️ Running the Application
+##  Running the Application
 
-### Option A: Web Interface (Apple-Aesthetic UI)
+### Option A: Web Interface
 ```bash
 python app.py
 ```
