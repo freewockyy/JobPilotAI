@@ -1,0 +1,50 @@
+[
+  {
+    "id": 1,
+    "title": "Junior Software Engineer",
+    "company": "TechNova Solutions",
+    "location": "Baltimore, MD",
+    "salary": 78000,
+    "skills": ["Python", "SQL", "Git"]
+  },
+  {
+    "id": 2,
+    "title": "Software Developer",
+    "company": "NextWave Technologies",
+    "location": "Remote",
+    "salary": 85000,
+    "skills": ["Python", "JavaScript", "HTML", "CSS"]
+  },
+  {
+    "id": 3,
+    "title": "Junior Python Developer",
+    "company": "Capital Code Labs",
+    "location": "Washington, DC",
+    "salary": 74000,
+    "skills": ["Python", "SQL", "Flask"]
+  },
+  {
+    "id": 4,
+    "title": "Web Developer",
+    "company": "Harbor Digital",
+    "location": "Baltimore, MD",
+    "salary": 68000,
+    "skills": ["HTML", "CSS", "JavaScript"]
+  },
+  {
+    "id": 5,
+    "title": "Data Analyst",
+    "company": "BluePeak Analytics",
+    "location": "Remote",
+    "salary": 72000,
+    "skills": ["Python", "SQL", "Excel"]
+  },
+  {
+    "id": 6,
+    "title": "Software Engineer",
+    "company": "Federal Tech Systems",
+    "location": "Washington, DC",
+    "salary": 92000,
+    "skills": ["Python", "Java", "SQL", "Git"]
+  }
+]

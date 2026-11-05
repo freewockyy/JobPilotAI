@@ -1,0 +1,137 @@
+# JobPilot AI 🚀
+
+> **Autonomous Generative AI Career Matching & Application Platform**  
+> Powered by Google Cloud Agent Development Kit (ADK), Vertex AI Search & Grounding, Gemini 2.5 Flash, and an Apple-aesthetic single-page interface.
+
+---
+
+## 🌟 Key Capabilities
+
+1. **Real-Time Live Web Job Search Grounding**  
+   Searches active job listings directly across LinkedIn, Indeed, and company career portals grounded with Google Search.
+
+2. **Resume & CV Document Parser (`PDF`, `DOCX`, `TXT`)**  
+   Drag-and-drop resume upload analyzed in real time with Gemini 2.5 Flash on Vertex AI. Automatically extracts candidate Name, Contact Email, Skills taxonomy, and Background Summary into your profile.
+
+3. **Holistic Semantic Fit Scoring (0–100%)**  
+   Uses Gemini models on Vertex AI to evaluate job requirements against your exact skill set, compensation floor, and geographic preferences, outputting transparent fit rationales.
+
+4. **Autonomous Application Dispatch & Auto-Apply Gate**  
+   Set your target compatibility score (e.g. 80%). High-compatibility matches are automatically prepared and applied to by the autonomous application agent.
+
+5. **Tailored Cover Letter Generation**  
+   Generates engaging, customized cover letters uniquely aligned with each position's job requirements.
+
+6. **Audit Ledger & Paired Cover Letter Viewer**  
+   Side-by-side dashboard in an Apple-inspired minimalist interface to review submitted applications, official verification receipts (`submission_id`), and generated cover letter drafts with one-click copy and receipt inspection.
+
+---
+
+## 🏗️ Architecture
+
+```
+                                  +----------------------------+
+                                  |     Candidate Profile      |
+                                  | (Resume PDF/DOCX or Input) |
+                                  +--------------+-------------+
+                                                 |
+                                                 v
++-------------------------------+   +--------------------------+
+| Real-Time Google Search       +-->|   JobSearchAgent         |
+| Grounding on Vertex AI        |   +------------+-------------+
++-------------------------------+                |
+                                                 v
++-------------------------------+   +--------------------------+
+| Gemini 2.5 Flash on Vertex AI +-->|   JobMatchAgent          |
+| (Semantic Compatibility Engine)   +------------+-------------+
++-------------------------------+                |
+                                                 v (Score >= Threshold)
++-------------------------------+   +--------------------------+
+| Autonomous Application Agent  +-->|   ApplicationAgent       |
+| (Cover Letter & Dispatch Tool)|   | - Generates Cover Letter |
++-------------------------------+   | - Creates Receipt & Code |
+                                    | - Logs to Audit Ledger   |
+                                    +--------------------------+
+```
+
+---
+
+## 📦 Project Structure
+
+```
+.
+├── app.py                      # FastAPI web application with Apple-aesthetic UI
+├── main.py                     # CLI Interactive Coordinator workflow
+├── job_search_agent.py         # Live web search agent grounded via Google Search
+├── job_match_agent.py          # Semantic scoring agent powered by Gemini on Vertex AI
+├── application_agent.py        # Autonomous application tool, cover letters & receipt tracking
+├── resume_parser.py            # Multimodal resume parser (PDF, DOCX, TXT) via Gemini
+├── test_workflow.py            # Automated end-to-end integration test suite
+├── requirements.txt            # Python dependencies
+├── service_account.example.json# Template for Google Cloud credentials
+└── .gitignore                  # Git exclusions (credentials, venv, receipts)
+```
+
+---
+
+## 🚀 Getting Started
+
+### 1. Prerequisites
+- Python 3.10+
+- Google Cloud project with **Vertex AI API** and **Discovery Engine API** enabled
+- Google Cloud Service Account with `Vertex AI User` and `Discovery Engine Admin` roles
+
+### 2. Installation
+Clone the repository:
+```bash
+git clone https://github.com/<your-username>/JobPilot-AI.git
+cd JobPilot-AI
+```
+
+Create and activate a virtual environment:
+```bash
+# Windows (PowerShell)
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# macOS / Linux
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+Install dependencies:
+```bash
+pip install -r requirements.txt
+```
+
+### 3. Configure Credentials
+Place your Google Cloud service account key in the project root as `service_account.json` (see `service_account.example.json`):
+```bash
+cp service_account.example.json service_account.json
+# Edit service_account.json with your actual GCP credentials
+```
+
+---
+
+## 🖥️ Running the Application
+
+### Option A: Web Interface (Apple-Aesthetic UI)
+```bash
+python app.py
+```
+Open **[http://127.0.0.1:8000](http://127.0.0.1:8000)** in your browser.
+
+### Option B: Interactive Terminal (CLI)
+```bash
+python main.py
+```
+
+### Option C: Run Full Integration Test Suite
+```bash
+python test_workflow.py
+```
+
+---
+
+## 🔒 Security & Privacy
+Private Google Cloud service account keys (`service_account.json`), generated candidate receipts, and personal resumes are strictly excluded via `.gitignore` to prevent exposure.

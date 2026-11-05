@@ -1,0 +1,32 @@
+# Virtual Environment
+.venv/
+venv/
+ENV/
+env/
+
+# Python Cache & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Google Cloud Service Account Keys & Secrets (CRITICAL: Do NOT commit)
+service_account.json
+*.key.json
+*.pem
+secrets.json
+.env
+*.tfvars
+terraform.tfvars
+
+# Generated Application Runs & Receipts
+jobpilot_applications/receipt_*.json
+jobpilot_applications/cover_letter_*.txt
+jobpilot_applications/application_records.json
+
+# Archives & Temporary files
+*.zip
+*.log
+.DS_Store
+Thumbs.db
