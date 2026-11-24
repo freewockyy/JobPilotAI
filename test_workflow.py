@@ -66,12 +66,12 @@ def run_integration_test():
     app_agent = ApplicationAgent()
     top_job = ranked[0]["job"]
     top_score = ranked[0]["score"]
-    test_email = "shane.marks@testdomain.edu"
+    test_email = "candidate@example.com"
 
     print(f"    Simulating Auto-Apply for high compatibility match (Score: {top_score}%)...")
     auto_apply_res = app_agent.auto_apply(
         job=top_job,
-        applicant_name="Shane Marks",
+        applicant_name="FirstName LastName",
         applicant_email=test_email,
         user_skills=test_skills,
         experience="B.S. in Computer Science with focus on software engineering",
@@ -113,8 +113,8 @@ def run_integration_test():
 
     print("\n[5] Testing Resume / CV Parser (TXT / DOCX / PDF) with Gemini 2.5 Flash...")
     sample_cv = (
-        "Shane Marks\n"
-        "Contact: shane.marks@alumni.edu | (410) 555-0199 | Baltimore, MD\n\n"
+        "FirstName LastName\n"
+        "Contact: candidate@example.com | (555) 555-0199 | Baltimore, MD\n\n"
         "PROFESSIONAL SUMMARY\n"
         "Passionate Software Engineer with expertise in Python, cloud computing, and automated systems.\n\n"
         "TECHNICAL SKILLS\n"
@@ -125,12 +125,12 @@ def run_integration_test():
         "- Developed backend microservices using FastAPI and PostgreSQL\n"
         "- Automated deployment pipelines using Docker and GitHub Actions\n"
     )
-    parsed_cv = parse_resume_content(sample_cv.encode("utf-8"), filename="shane_marks_resume.txt")
+    parsed_cv = parse_resume_content(sample_cv.encode("utf-8"), filename="candidate_resume.txt")
     print(f"    [+] Parsed Name:     {parsed_cv.get('name')}")
     print(f"    [+] Parsed Email:    {parsed_cv.get('email')}")
     print(f"    [+] Parsed Skills:   {parsed_cv.get('skills')}")
     print(f"    [+] Parsed Summary:  {parsed_cv.get('summary')}")
-    assert parsed_cv.get("email") == "shane.marks@alumni.edu"
+    assert parsed_cv.get("email") == "candidate@example.com"
     assert len(parsed_cv.get("skills", [])) >= 3
 
     print("\n[6] Testing Web Application Endpoints (FastAPI & Starlette TestClient)...")
@@ -153,7 +153,7 @@ def run_integration_test():
     assert res_upload.status_code == 200
     upload_json = res_upload.json()
     assert upload_json.get("status") == "success"
-    assert upload_json["profile"].get("email") == "shane.marks@alumni.edu"
+    assert upload_json["profile"].get("email") == "candidate@example.com"
     print(f"    [+] POST /api/upload-resume: Auto-extracted profile ({len(upload_json['profile'].get('skills', []))} skills)")
 
     # 6c. GET /api/applications

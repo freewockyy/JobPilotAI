@@ -51,6 +51,22 @@ if _creds_json and not os.path.exists("service_account.json"):
         print(f"[!] Notice initializing credentials from env var: {_e}")
 
 
+# Initialize default demo user account
+try:
+    auth.create_user(
+        name="FirstName LastName",
+        email="demo@example.com",
+        password="secret123",
+        preferred_title="Software Engineer",
+        preferred_location="Baltimore, MD",
+        minimum_salary=75000,
+        skills="Python, SQL, Git, Docker",
+        experience="B.S. in Computer Science with software development project experience"
+    )
+except Exception:
+    pass
+
+
 app = FastAPI(
     title="JobPilot AI",
     description="Autonomous Generative AI Job Discovery & Application System"
@@ -1189,12 +1205,12 @@ HTML_CONTENT = """<!DOCTYPE html>
           <form id="jobForm" onsubmit="handleSearch(event)">
             <div class="form-group">
               <label class="form-label">Full Name</label>
-              <input type="text" id="applicant_name" class="form-input" value="Shane Marks" required>
+              <input type="text" id="applicant_name" class="form-input" value="FirstName LastName" placeholder="FirstName LastName" required>
             </div>
 
             <div class="form-group">
               <label class="form-label">Applicant Email</label>
-              <input type="email" id="applicant_email" class="form-input" value="shane.marks@example.com" placeholder="your.name@example.com" required>
+              <input type="email" id="applicant_email" class="form-input" value="example@email.com" placeholder="example@email.com" required>
             </div>
 
             <div class="form-group">
@@ -1342,7 +1358,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         <form onsubmit="handleSignInSubmit(event)">
           <div class="form-group">
             <label class="form-label">Email Address</label>
-            <input type="email" id="loginEmail" class="form-input" placeholder="shane.marks@example.com" required>
+            <input type="email" id="loginEmail" class="form-input" placeholder="example@email.com" required>
           </div>
           <div class="form-group">
             <label class="form-label">Password</label>
@@ -1355,7 +1371,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         </form>
 
         <button type="button" class="quick-demo-btn" onclick="quickFillDemoUser()">
-          ⚡ Quick Demo Login (Shane Marks)
+          ⚡ Quick Demo Login
         </button>
 
         <p style="font-size:0.8rem; text-align:center; color:var(--text-secondary); margin-top:1.25rem">
@@ -1368,11 +1384,11 @@ HTML_CONTENT = """<!DOCTYPE html>
         <form onsubmit="handleSignUpSubmit(event)">
           <div class="form-group">
             <label class="form-label">Full Name</label>
-            <input type="text" id="signupName" class="form-input" placeholder="Shane Marks" required>
+            <input type="text" id="signupName" class="form-input" placeholder="FirstName LastName" required>
           </div>
           <div class="form-group">
             <label class="form-label">Email Address</label>
-            <input type="email" id="signupEmail" class="form-input" placeholder="shane.marks@example.com" required>
+            <input type="email" id="signupEmail" class="form-input" placeholder="example@email.com" required>
           </div>
           <div class="form-group">
             <label class="form-label">Password (6+ chars)</label>
@@ -1402,8 +1418,8 @@ HTML_CONTENT = """<!DOCTYPE html>
           <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:0.75rem;">
             <div class="user-avatar" id="profileAvatar" style="width:40px; height:40px; font-size:1.15rem;">U</div>
             <div>
-              <div id="profileName" style="font-weight:600; font-size:1.05rem;">Shane Marks</div>
-              <div id="profileEmail" style="font-size:0.82rem; color:var(--text-secondary)">shane@example.com</div>
+              <div id="profileName" style="font-weight:600; font-size:1.05rem;">FirstName LastName</div>
+              <div id="profileEmail" style="font-size:0.82rem; color:var(--text-secondary)">example@email.com</div>
             </div>
           </div>
           <div style="font-size:0.78rem; color:var(--text-tertiary);" id="profileJoined">Verified Member</div>
@@ -1761,7 +1777,7 @@ HTML_CONTENT = """<!DOCTYPE html>
     }
 
     function quickFillDemoUser() {
-      document.getElementById('loginEmail').value = 'shane@example.com';
+      document.getElementById('loginEmail').value = 'demo@example.com';
       document.getElementById('loginPassword').value = 'secret123';
       // Trigger submission automatically
       document.getElementById('loginSubmitBtn').click();
@@ -2417,7 +2433,7 @@ HTML_CONTENT = """<!DOCTYPE html>
 
         <div style="margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
           <div class="doc-meta-badge">
-            <strong>Candidate:</strong> ${escapeHtml(app.applicant_name || 'Shane Marks')}
+            <strong>Candidate:</strong> ${escapeHtml(app.applicant_name || 'FirstName LastName')}
           </div>
           ${app.applicant_email ? `
             <div class="doc-meta-badge">
