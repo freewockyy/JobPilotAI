@@ -1,0 +1,11 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.zip
+*.docx
+*.pdf
+.git/
+.pytest_cache/
+jobpilot_applications/

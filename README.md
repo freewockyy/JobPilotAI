@@ -13,17 +13,23 @@
 2. **Resume & CV Document Parser (`PDF`, `DOCX`, `TXT`)**  
    Drag-and-drop resume upload analyzed in real time with Gemini 2.5 Flash on Vertex AI. Automatically extracts candidate Name, Contact Email, Skills taxonomy, and Background Summary into your profile.
 
-3. **Holistic Semantic Fit Scoring (0–100%)**  
+3. **User Authentication & Account Management (Sign Up / Sign In)**  
+   Secure account registration and login powered by PBKDF2-HMAC-SHA256 password hashing and session tokens. Saves career preferences and synchronizes profile across searches.
+
+4. **Autonomous Confirmation Email Dispatch Engine**  
+   Dispatches real confirmation emails directly to candidate inboxes upon job application submission via SMTP (Gmail, Outlook, custom SMTP) featuring Apple-aesthetic HTML receipts, verification codes, full tailored cover letters, and live re-dispatch.
+
+5. **Holistic Semantic Fit Scoring (0–100%)**  
    Uses Gemini models on Vertex AI to evaluate job requirements against your exact skill set, compensation floor, and geographic preferences, outputting transparent fit rationales.
 
-4. **Autonomous Application Dispatch & Auto-Apply Gate**  
+6. **Autonomous Application Dispatch & Auto-Apply Gate**  
    Set your target compatibility score (e.g. 80%). High-compatibility matches are automatically prepared and applied to by the autonomous application agent.
 
-5. **Tailored Cover Letter Generation**  
+7. **Tailored Cover Letter Generation**  
    Generates engaging, customized cover letters uniquely aligned with each position's job requirements.
 
-6. **Audit Ledger & Paired Cover Letter Viewer**  
-   Side-by-side dashboard in an Apple-inspired minimalist interface to review submitted applications, official verification receipts (`submission_id`), and generated cover letter drafts with one-click copy and receipt inspection.
+8. **Audit Ledger & Paired Cover Letter Viewer**  
+   Side-by-side dashboard in an Apple-inspired minimalist interface to review submitted applications, official verification receipts (`submission_id`), confirmation email delivery status, and generated cover letter drafts with one-click copy and receipt inspection.
 
 ---
 
@@ -61,6 +67,8 @@
 ```
 .
 ├── app.py                      # FastAPI web application with Apple-aesthetic UI
+├── auth.py                     # User authentication, SQLite storage & secure session manager
+├── email_service.py            # Real confirmation email dispatch via SMTP & HTML receipt engine
 ├── main.py                     # CLI Interactive Coordinator workflow
 ├── job_search_agent.py         # Live web search agent grounded via Google Search
 ├── job_match_agent.py          # Semantic scoring agent powered by Gemini on Vertex AI

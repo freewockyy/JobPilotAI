@@ -22,6 +22,33 @@ from job_search_agent import JobSearchAgent
 from job_match_agent import JobMatchAgent
 from application_agent import ApplicationAgent
 from resume_parser import parse_resume_content
+import auth
+import email_service
+from email_service import send_application_confirmation_email, send_test_email
+
+
+def get_output_folder() -> Path:
+    """Return storage folder for application artifacts, using /tmp on Vercel."""
+    base = Path("/tmp") if os.getenv("VERCEL") else Path(".")
+    p = base / "jobpilot_applications"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+# Configure Google Cloud credentials from Environment Variable if present (Cloud / Vercel deployment)
+_creds_json = (
+    os.getenv("GOOGLE_CREDENTIALS_JSON") or
+    os.getenv("GCP_SERVICE_ACCOUNT_JSON") or
+    os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
+)
+if _creds_json and not os.path.exists("service_account.json"):
+    try:
+        _tmp_creds = Path("/tmp") / "service_account.json"
+        _tmp_creds.parent.mkdir(parents=True, exist_ok=True)
+        _tmp_creds.write_text(_creds_json, encoding="utf-8")
+        os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = str(_tmp_creds)
+    except Exception as _e:
+        print(f"[!] Notice initializing credentials from env var: {_e}")
 
 
 app = FastAPI(
@@ -60,6 +87,46 @@ class ApplySingleRequest(BaseModel):
     user_skills: List[str]
     experience: str = ""
     match_score: int = 100
+
+
+class SignUpRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+    preferred_title: Optional[str] = "Software Engineer"
+    preferred_location: Optional[str] = "Baltimore, MD"
+    minimum_salary: Optional[int] = 75000
+    skills: Optional[str] = "Python, SQL, Git, Docker"
+    experience: Optional[str] = ""
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class ProfileUpdateRequest(BaseModel):
+    name: Optional[str] = None
+    preferred_title: Optional[str] = None
+    preferred_location: Optional[str] = None
+    minimum_salary: Optional[int] = None
+    skills: Optional[str] = None
+    experience: Optional[str] = None
+
+
+class SMTPConfigRequest(BaseModel):
+    host: str
+    port: int = 587
+    user: str
+    password: str
+    from_name: str = "JobPilot AI"
+    from_email: Optional[str] = ""
+    use_tls: bool = True
+    use_ssl: bool = False
+
+
+class TestEmailRequest(BaseModel):
+    recipient: str
 
 
 HTML_CONTENT = """<!DOCTYPE html>
@@ -893,6 +960,143 @@ HTML_CONTENT = """<!DOCTYPE html>
       margin-bottom: 1rem;
       opacity: 0.35;
     }
+
+    /* User Profile Pill in Frosted Nav */
+    .user-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      padding: 0.32rem 0.85rem 0.32rem 0.45rem;
+      border-radius: 980px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      color: var(--text-primary);
+    }
+
+    .user-pill:hover {
+      background: #e8e8ed;
+      border-color: rgba(0, 0, 0, 0.15);
+    }
+
+    .user-avatar {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Auth Modal Tabs & Segmented Controls */
+    .auth-tabs {
+      display: flex;
+      background: var(--surface-subtle);
+      border-radius: 12px;
+      padding: 3px;
+      margin-bottom: 1.25rem;
+      border: 1px solid var(--border);
+    }
+
+    .auth-tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      padding: 0.55rem 1rem;
+      font-size: 0.88rem;
+      font-weight: 500;
+      border-radius: 9px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+      text-align: center;
+    }
+
+    .auth-tab-btn.active {
+      background: #ffffff;
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+    }
+
+    .auth-banner-error {
+      background: #ffebee;
+      border: 1px solid rgba(255, 59, 48, 0.25);
+      color: #c62828;
+      padding: 0.65rem 0.85rem;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    .auth-banner-success {
+      background: var(--success-bg);
+      border: 1px solid rgba(52, 199, 89, 0.25);
+      color: #248a3d;
+      padding: 0.65rem 0.85rem;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+
+    .quick-demo-btn {
+      width: 100%;
+      background: var(--surface-subtle);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      padding: 0.6rem;
+      font-size: 0.82rem;
+      color: var(--accent);
+      cursor: pointer;
+      margin-top: 0.85rem;
+      font-weight: 500;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+
+    .quick-demo-btn:hover {
+      background: rgba(0, 113, 227, 0.05);
+      border-color: var(--accent);
+    }
+
+    /* Email Dispatch Badges */
+    .email-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      padding: 0.25rem 0.65rem;
+      border-radius: 20px;
+    }
+
+    .email-badge.sent {
+      background: var(--success-bg);
+      color: #248a3d;
+      border: 1px solid rgba(52, 199, 89, 0.25);
+    }
+
+    .email-badge.archived {
+      background: var(--warning-bg);
+      color: #b25e00;
+      border: 1px solid rgba(255, 159, 10, 0.25);
+    }
+
+    .email-badge.failed {
+      background: #ffebee;
+      color: #c62828;
+      border: 1px solid rgba(255, 59, 48, 0.25);
+    }
   </style>
 </head>
 <body>
@@ -929,7 +1133,22 @@ HTML_CONTENT = """<!DOCTYPE html>
 
     <div class="nav-actions">
       <span id="applied-count-pill" class="tag-pill" style="display:none; color:#248a3d; background:rgba(52,199,89,0.12)">0 Auto-Applied</span>
+      <a class="nav-link" onclick="openEmailConfigModal()" title="Configure SMTP Email Delivery">✉ Email Setup</a>
       <a class="nav-link" onclick="openRecordsModal()">Audit Ledger</a>
+
+      <!-- User Auth State -->
+      <div id="authNavLoggedOut" style="display:flex; gap:0.5rem; align-items:center;">
+        <button class="btn-secondary" style="padding:0.4rem 0.85rem; font-size:0.82rem;" onclick="openAuthModal('signin')">Sign In</button>
+        <button class="btn-primary" style="padding:0.4rem 0.95rem; font-size:0.82rem; width:auto;" onclick="openAuthModal('signup')">Sign Up</button>
+      </div>
+
+      <div id="authNavLoggedIn" style="display:none; align-items:center; gap:0.6rem;">
+        <div class="user-pill" onclick="openAuthModal('profile')" title="Manage Career Profile">
+          <div class="user-avatar" id="navUserAvatar">U</div>
+          <span id="navUserName">User</span>
+        </div>
+        <button class="btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem" onclick="handleLogout()">Sign Out</button>
+      </div>
     </div>
   </nav>
 
@@ -1098,17 +1317,631 @@ HTML_CONTENT = """<!DOCTYPE html>
     </div>
   </div>
 
+  <!-- User Authentication Modal (Sign In / Sign Up / Profile) -->
+  <div id="authModalBackdrop" class="modal-backdrop" onclick="closeAuthModal(event)">
+    <div class="modal-sheet" style="max-width: 460px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h3 id="authModalHeading" style="font-size:1.25rem; font-weight:700; letter-spacing:-0.02em;">Account Access</h3>
+          <p id="authModalSub" style="font-size:0.82rem; color:var(--text-secondary); margin-top:0.2rem">Sign in to save candidate preferences and receive real confirmation receipts.</p>
+        </div>
+        <button class="modal-close" onclick="closeAuthModal()">&times;</button>
+      </div>
+
+      <!-- Segmented Tab Controls -->
+      <div class="auth-tabs" id="authTabsContainer">
+        <button id="authTabSignIn" class="auth-tab-btn active" onclick="switchAuthTab('signin')">Sign In</button>
+        <button id="authTabSignUp" class="auth-tab-btn" onclick="switchAuthTab('signup')">Create Account</button>
+      </div>
+
+      <div id="authAlertError" class="auth-banner-error"></div>
+      <div id="authAlertSuccess" class="auth-banner-success"></div>
+
+      <!-- Sign In Form -->
+      <div id="authSignInPane">
+        <form onsubmit="handleSignInSubmit(event)">
+          <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input type="email" id="loginEmail" class="form-input" placeholder="shane.marks@example.com" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <input type="password" id="loginPassword" class="form-input" placeholder="••••••••" required>
+          </div>
+          <button type="submit" id="loginSubmitBtn" class="btn-primary" style="margin-top:1.25rem;">
+            <span id="loginSubmitText">Sign In to JobPilot AI</span>
+            <div id="loginSpinner" class="spinner" style="display:none"></div>
+          </button>
+        </form>
+
+        <button type="button" class="quick-demo-btn" onclick="quickFillDemoUser()">
+          ⚡ Quick Demo Login (Shane Marks)
+        </button>
+
+        <p style="font-size:0.8rem; text-align:center; color:var(--text-secondary); margin-top:1.25rem">
+          Don't have an account yet? <a href="#" style="color:var(--accent); text-decoration:none; font-weight:600" onclick="switchAuthTab('signup'); return false;">Create one now</a>
+        </p>
+      </div>
+
+      <!-- Sign Up Form -->
+      <div id="authSignUpPane" style="display:none">
+        <form onsubmit="handleSignUpSubmit(event)">
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input type="text" id="signupName" class="form-input" placeholder="Shane Marks" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Email Address</label>
+            <input type="email" id="signupEmail" class="form-input" placeholder="shane.marks@example.com" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Password (6+ chars)</label>
+            <input type="password" id="signupPassword" class="form-input" placeholder="••••••••" minlength="6" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Target Role (Optional)</label>
+            <input type="text" id="signupTitle" class="form-input" value="Software Engineer" placeholder="e.g. Software Engineer">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Preferred Location (Optional)</label>
+            <input type="text" id="signupLocation" class="form-input" value="Baltimore, MD" placeholder="e.g. Baltimore, MD">
+          </div>
+          <button type="submit" id="signupSubmitBtn" class="btn-primary" style="margin-top:1.25rem;">
+            <span id="signupSubmitText">Create Account</span>
+            <div id="signupSpinner" class="spinner" style="display:none"></div>
+          </button>
+        </form>
+        <p style="font-size:0.8rem; text-align:center; color:var(--text-secondary); margin-top:1.25rem">
+          Already have an account? <a href="#" style="color:var(--accent); text-decoration:none; font-weight:600" onclick="switchAuthTab('signin'); return false;">Sign In</a>
+        </p>
+      </div>
+
+      <!-- User Profile Pane (when authenticated) -->
+      <div id="authProfilePane" style="display:none">
+        <div style="background:var(--surface-subtle); border-radius:14px; padding:1.25rem; margin-bottom:1.25rem; border:1px solid var(--border);">
+          <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:0.75rem;">
+            <div class="user-avatar" id="profileAvatar" style="width:40px; height:40px; font-size:1.15rem;">U</div>
+            <div>
+              <div id="profileName" style="font-weight:600; font-size:1.05rem;">Shane Marks</div>
+              <div id="profileEmail" style="font-size:0.82rem; color:var(--text-secondary)">shane@example.com</div>
+            </div>
+          </div>
+          <div style="font-size:0.78rem; color:var(--text-tertiary);" id="profileJoined">Verified Member</div>
+        </div>
+        <button class="btn-primary" style="margin-bottom:0.75rem" onclick="applyUserToProfile(currentUser); closeAuthModal();">
+          Populate Profile Into Job Search
+        </button>
+        <button class="btn-secondary" style="width:100%; justify-content:center; color:#ff3b30;" onclick="handleLogout(); closeAuthModal();">
+          Sign Out
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Email Settings & Test Modal -->
+  <div id="emailModalBackdrop" class="modal-backdrop" onclick="closeEmailModal(event)">
+    <div class="modal-sheet" style="max-width: 540px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h3 style="font-size:1.25rem; font-weight:700; letter-spacing:-0.02em;">Confirmation Email Dispatch</h3>
+          <p style="font-size:0.82rem; color:var(--text-secondary); margin-top:0.2rem">Configure SMTP delivery for autonomous job submission receipts.</p>
+        </div>
+        <button class="modal-close" onclick="closeEmailModal()">&times;</button>
+      </div>
+
+      <div id="emailModalStatusBox" style="margin-bottom:1.25rem;"></div>
+
+      <form onsubmit="handleSaveSmtp(event)">
+        <div style="display:grid; grid-template-columns: 2fr 1fr; gap:0.75rem;">
+          <div class="form-group">
+            <label class="form-label">SMTP Host</label>
+            <input type="text" id="smtpHost" class="form-input" placeholder="smtp.gmail.com">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Port</label>
+            <input type="number" id="smtpPort" class="form-input" value="587">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">SMTP Username / Email</label>
+          <input type="text" id="smtpUser" class="form-input" placeholder="your.email@gmail.com">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">SMTP Password / App Password</label>
+          <input type="password" id="smtpPassword" class="form-input" placeholder="App password or SMTP secret">
+        </div>
+
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:0.75rem;">
+          <div class="form-group">
+            <label class="form-label">Sender Name</label>
+            <input type="text" id="smtpFromName" class="form-input" value="JobPilot AI">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Security</label>
+            <select id="smtpSecurity" class="form-input">
+              <option value="tls" selected>STARTTLS (Port 587)</option>
+              <option value="ssl">SSL (Port 465)</option>
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" id="btnSaveSmtp" class="btn-primary" style="margin-top:0.5rem">
+          Save Email Configuration
+        </button>
+      </form>
+
+      <!-- Instant Test Email Dispatch Section -->
+      <div style="margin-top: 1.75rem; border-top: 1px solid var(--border); padding-top: 1.25rem;">
+        <h4 style="font-size:0.95rem; font-weight:600; margin-bottom:0.4rem;">Send Test Confirmation Receipt</h4>
+        <p style="font-size:0.8rem; color:var(--text-secondary); margin-bottom:0.85rem">
+          Dispatch a live sample receipt directly to your inbox to verify delivery.
+        </p>
+        <div style="display:flex; gap:0.6rem;">
+          <input type="email" id="testEmailRecipient" class="form-input" placeholder="recipient@example.com">
+          <button type="button" id="btnSendTestEmail" class="btn-secondary" style="white-space:nowrap; padding:0 1.2rem; font-weight:600;" onclick="handleSendTestEmail()">
+            Send Test
+          </button>
+        </div>
+        <div id="testEmailResult" style="margin-top:0.75rem; font-size:0.82rem; display:none;"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Rendered Confirmation Email HTML Preview Modal -->
+  <div id="emailPreviewModalBackdrop" class="modal-backdrop" onclick="closeEmailPreviewModal(event)">
+    <div class="modal-sheet" style="max-width: 680px; padding: 1.5rem;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <div>
+          <h3 id="emailPreviewTitle" style="font-size:1.15rem; font-weight:600;">Confirmation Email Receipt</h3>
+          <p id="emailPreviewRecipient" style="font-size:0.82rem; color:var(--text-secondary); margin-top:0.2rem;"></p>
+        </div>
+        <button class="modal-close" onclick="closeEmailPreviewModal()">&times;</button>
+      </div>
+      <div id="emailPreviewContainer" style="border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #f5f5f7;">
+        <iframe id="emailPreviewFrame" style="width: 100%; height: 520px; border: none; background: #fff;"></iframe>
+      </div>
+    </div>
+  </div>
+
   <script>
     let currentResults = [];
     let submittedApplications = [];
     let selectedAppIndex = 0;
+    let currentUser = null;
+    let currentToken = localStorage.getItem('jobpilot_session_token') || null;
 
     // Initial setup
     window.addEventListener('DOMContentLoaded', () => {
       renderSkillChips(document.getElementById('user_skills').value);
       setupDragDrop();
+      checkAuth();
+      loadEmailStatus();
       loadApplications();
     });
+
+    // ==================== AUTHENTICATION & SESSION LOGIC ====================
+    async function checkAuth() {
+      if (!currentToken) {
+        renderLoggedOutNav();
+        return;
+      }
+
+      try {
+        const resp = await fetch('/api/auth/me?token=' + encodeURIComponent(currentToken));
+        if (resp.ok) {
+          const data = await resp.json();
+          currentUser = data.user;
+          renderLoggedInNav();
+          applyUserToProfile(currentUser);
+        } else {
+          localStorage.removeItem('jobpilot_session_token');
+          currentToken = null;
+          currentUser = null;
+          renderLoggedOutNav();
+        }
+      } catch (err) {
+        console.warn('Authentication check notice:', err);
+        renderLoggedOutNav();
+      }
+    }
+
+    function renderLoggedInNav() {
+      if (!currentUser) return;
+      document.getElementById('authNavLoggedOut').style.display = 'none';
+      const loggedInNav = document.getElementById('authNavLoggedIn');
+      loggedInNav.style.display = 'flex';
+      document.getElementById('navUserName').innerText = currentUser.name;
+      const initial = (currentUser.name || 'U').trim().charAt(0).toUpperCase();
+      document.getElementById('navUserAvatar').innerText = initial;
+    }
+
+    function renderLoggedOutNav() {
+      document.getElementById('authNavLoggedOut').style.display = 'flex';
+      document.getElementById('authNavLoggedIn').style.display = 'none';
+    }
+
+    function applyUserToProfile(user) {
+      if (!user) return;
+      if (user.name) document.getElementById('applicant_name').value = user.name;
+      if (user.email) document.getElementById('applicant_email').value = user.email;
+      if (user.preferred_title) document.getElementById('job_title').value = user.preferred_title;
+      if (user.preferred_location) document.getElementById('preferred_location').value = user.preferred_location;
+      if (user.minimum_salary) document.getElementById('minimum_salary').value = user.minimum_salary;
+      if (user.skills) {
+        document.getElementById('user_skills').value = user.skills;
+        renderSkillChips(user.skills);
+      }
+      if (user.experience) document.getElementById('experience').value = user.experience;
+    }
+
+    function openAuthModal(tab) {
+      clearAuthAlerts();
+      const backdrop = document.getElementById('authModalBackdrop');
+      backdrop.classList.add('open');
+
+      if (tab === 'profile' && currentUser) {
+        document.getElementById('authTabsContainer').style.display = 'none';
+        document.getElementById('authSignInPane').style.display = 'none';
+        document.getElementById('authSignUpPane').style.display = 'none';
+        document.getElementById('authProfilePane').style.display = 'block';
+
+        document.getElementById('profileName').innerText = currentUser.name;
+        document.getElementById('profileEmail').innerText = currentUser.email;
+        document.getElementById('profileAvatar').innerText = (currentUser.name || 'U').charAt(0).toUpperCase();
+        document.getElementById('profileJoined').innerText = 'Registered candidate account';
+        document.getElementById('authModalHeading').innerText = 'Candidate Account';
+        document.getElementById('authModalSub').innerText = 'Your profile is active and synchronized.';
+      } else {
+        document.getElementById('authTabsContainer').style.display = 'flex';
+        document.getElementById('authProfilePane').style.display = 'none';
+        switchAuthTab(tab || 'signin');
+      }
+    }
+
+    function closeAuthModal(e) {
+      if (e && e.target && e.target !== document.getElementById('authModalBackdrop')) return;
+      document.getElementById('authModalBackdrop').classList.remove('open');
+      clearAuthAlerts();
+    }
+
+    function switchAuthTab(tab) {
+      clearAuthAlerts();
+      const tabSignIn = document.getElementById('authTabSignIn');
+      const tabSignUp = document.getElementById('authTabSignUp');
+      const paneSignIn = document.getElementById('authSignInPane');
+      const paneSignUp = document.getElementById('authSignUpPane');
+
+      if (tab === 'signup') {
+        tabSignIn.classList.remove('active');
+        tabSignUp.classList.add('active');
+        paneSignIn.style.display = 'none';
+        paneSignUp.style.display = 'block';
+        document.getElementById('authModalHeading').innerText = 'Create Candidate Account';
+        document.getElementById('authModalSub').innerText = 'Register to save your profile and receive dispatched applications.';
+      } else {
+        tabSignUp.classList.remove('active');
+        tabSignIn.classList.add('active');
+        paneSignUp.style.display = 'none';
+        paneSignIn.style.display = 'block';
+        document.getElementById('authModalHeading').innerText = 'Sign In to JobPilot AI';
+        document.getElementById('authModalSub').innerText = 'Access your autonomous applications and cover letter ledger.';
+      }
+    }
+
+    function showAuthError(msg) {
+      const err = document.getElementById('authAlertError');
+      err.innerText = msg;
+      err.style.display = 'block';
+      document.getElementById('authAlertSuccess').style.display = 'none';
+    }
+
+    function showAuthSuccess(msg) {
+      const succ = document.getElementById('authAlertSuccess');
+      succ.innerText = msg;
+      succ.style.display = 'block';
+      document.getElementById('authAlertError').style.display = 'none';
+    }
+
+    function clearAuthAlerts() {
+      document.getElementById('authAlertError').style.display = 'none';
+      document.getElementById('authAlertSuccess').style.display = 'none';
+    }
+
+    async function handleSignInSubmit(e) {
+      e.preventDefault();
+      clearAuthAlerts();
+      const email = document.getElementById('loginEmail').value.trim();
+      const password = document.getElementById('loginPassword').value;
+
+      const btnText = document.getElementById('loginSubmitText');
+      const spinner = document.getElementById('loginSpinner');
+      const btn = document.getElementById('loginSubmitBtn');
+
+      btn.disabled = true;
+      btnText.innerText = 'Signing in...';
+      spinner.style.display = 'block';
+
+      try {
+        const resp = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.detail || 'Failed to sign in.');
+        }
+
+        currentToken = data.token;
+        currentUser = data.user;
+        localStorage.setItem('jobpilot_session_token', currentToken);
+
+        renderLoggedInNav();
+        applyUserToProfile(currentUser);
+        loadApplications();
+        showAuthSuccess('Welcome back, ' + currentUser.name + '!');
+        setTimeout(() => closeAuthModal(), 900);
+      } catch (err) {
+        showAuthError(err.message);
+      } finally {
+        btn.disabled = false;
+        btnText.innerText = 'Sign In to JobPilot AI';
+        spinner.style.display = 'none';
+      }
+    }
+
+    async function handleSignUpSubmit(e) {
+      e.preventDefault();
+      clearAuthAlerts();
+
+      const name = document.getElementById('signupName').value.trim();
+      const email = document.getElementById('signupEmail').value.trim();
+      const password = document.getElementById('signupPassword').value;
+      const title = document.getElementById('signupTitle').value.trim();
+      const loc = document.getElementById('signupLocation').value.trim();
+
+      const btnText = document.getElementById('signupSubmitText');
+      const spinner = document.getElementById('signupSpinner');
+      const btn = document.getElementById('signupSubmitBtn');
+
+      btn.disabled = true;
+      btnText.innerText = 'Creating account...';
+      spinner.style.display = 'block';
+
+      try {
+        const resp = await fetch('/api/auth/signup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name, email, password,
+            preferred_title: title || 'Software Engineer',
+            preferred_location: loc || 'Baltimore, MD'
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.detail || 'Failed to register account.');
+        }
+
+        currentToken = data.token;
+        currentUser = data.user;
+        localStorage.setItem('jobpilot_session_token', currentToken);
+
+        renderLoggedInNav();
+        applyUserToProfile(currentUser);
+        loadApplications();
+        showAuthSuccess('Account created! Welcome, ' + currentUser.name + '.');
+        setTimeout(() => closeAuthModal(), 900);
+      } catch (err) {
+        showAuthError(err.message);
+      } finally {
+        btn.disabled = false;
+        btnText.innerText = 'Create Account';
+        spinner.style.display = 'none';
+      }
+    }
+
+    async function handleLogout() {
+      if (currentToken) {
+        try {
+          await fetch('/api/auth/logout?token=' + encodeURIComponent(currentToken), { method: 'POST' });
+        } catch (e) {
+          console.warn('Logout notice:', e);
+        }
+      }
+      localStorage.removeItem('jobpilot_session_token');
+      currentToken = null;
+      currentUser = null;
+      renderLoggedOutNav();
+      loadApplications();
+    }
+
+    function quickFillDemoUser() {
+      document.getElementById('loginEmail').value = 'shane@example.com';
+      document.getElementById('loginPassword').value = 'secret123';
+      // Trigger submission automatically
+      document.getElementById('loginSubmitBtn').click();
+    }
+
+    // ==================== EMAIL SETTINGS & TEST DISPATCH ====================
+    async function loadEmailStatus() {
+      try {
+        const resp = await fetch('/api/email/status');
+        const data = await resp.json();
+        const box = document.getElementById('emailModalStatusBox');
+        if (!box) return;
+
+        if (data.is_configured) {
+          box.innerHTML = `
+            <div style="background:var(--success-bg); border:1px solid rgba(52,199,89,0.3); color:#248a3d; padding:0.75rem 1rem; border-radius:12px; font-size:0.85rem;">
+              <strong>&#10003; Live SMTP Active:</strong> Ready to dispatch real emails via <strong>${escapeHtml(data.host)}:${data.port}</strong> (Sender: ${escapeHtml(data.sender)}).
+            </div>
+          `;
+          document.getElementById('smtpHost').value = data.host || '';
+          document.getElementById('smtpPort').value = data.port || 587;
+          document.getElementById('smtpFromName').value = data.from_name || 'JobPilot AI';
+        } else {
+          box.innerHTML = `
+            <div style="background:var(--warning-bg); border:1px solid rgba(255,159,10,0.3); color:#b25e00; padding:0.75rem 1rem; border-radius:12px; font-size:0.85rem;">
+              <strong>&#9888; Local Archive Fallback Active:</strong> Confirmation emails are currently saved to disk in <code>jobpilot_applications/emails/</code>. Enter your SMTP credentials below to deliver live emails directly to candidates.
+            </div>
+          `;
+        }
+      } catch (err) {
+        console.warn('Could not retrieve email configuration status:', err);
+      }
+    }
+
+    function openEmailConfigModal() {
+      loadEmailStatus();
+      const userEmail = (currentUser && currentUser.email) || document.getElementById('applicant_email').value;
+      if (userEmail) {
+        document.getElementById('testEmailRecipient').value = userEmail;
+      }
+      document.getElementById('emailModalBackdrop').classList.add('open');
+    }
+
+    function closeEmailModal(e) {
+      if (e && e.target && e.target !== document.getElementById('emailModalBackdrop')) return;
+      document.getElementById('emailModalBackdrop').classList.remove('open');
+    }
+
+    async function handleSaveSmtp(e) {
+      e.preventDefault();
+      const host = document.getElementById('smtpHost').value.trim();
+      const port = parseInt(document.getElementById('smtpPort').value) || 587;
+      const user = document.getElementById('smtpUser').value.trim();
+      const password = document.getElementById('smtpPassword').value;
+      const fromName = document.getElementById('smtpFromName').value.trim();
+      const security = document.getElementById('smtpSecurity').value;
+
+      const btn = document.getElementById('btnSaveSmtp');
+      btn.disabled = true;
+      btn.innerText = 'Saving Configuration...';
+
+      try {
+        const resp = await fetch('/api/email/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            host, port, user, password,
+            from_name: fromName || 'JobPilot AI',
+            use_tls: security === 'tls',
+            use_ssl: security === 'ssl'
+          })
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Could not save SMTP settings.');
+        await loadEmailStatus();
+        alert('SMTP configuration saved successfully!');
+      } catch (err) {
+        alert('Error saving SMTP settings: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Save Email Configuration';
+      }
+    }
+
+    async function handleSendTestEmail() {
+      const recipient = document.getElementById('testEmailRecipient').value.trim();
+      const resultBox = document.getElementById('testEmailResult');
+      const btn = document.getElementById('btnSendTestEmail');
+
+      if (!recipient || !recipient.includes('@')) {
+        alert('Please enter a valid recipient email address.');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.innerText = 'Sending...';
+      resultBox.style.display = 'block';
+      resultBox.className = 'upload-status parsing';
+      resultBox.innerHTML = `<span>Dispatching confirmation receipt to ${escapeHtml(recipient)}...</span>`;
+
+      try {
+        const resp = await fetch('/api/email/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ recipient })
+        });
+        const data = await resp.json();
+
+        if (data.status === 'sent') {
+          resultBox.className = 'upload-status success';
+          resultBox.innerHTML = `<strong>&#10003; Real Email Delivered:</strong> Successfully sent live confirmation email to ${escapeHtml(recipient)}! Check your inbox.`;
+        } else if (data.status === 'archived_local') {
+          resultBox.style.background = 'var(--warning-bg)';
+          resultBox.style.color = '#b25e00';
+          resultBox.style.border = '1px solid rgba(255,159,10,0.3)';
+          resultBox.innerHTML = `<strong>&#9888; Archived to Disk:</strong> ${escapeHtml(data.message)}`;
+        } else {
+          resultBox.style.background = '#ffebee';
+          resultBox.style.color = '#c62828';
+          resultBox.style.border = '1px solid rgba(255,59,48,0.3)';
+          resultBox.innerHTML = `<strong>Delivery Notice:</strong> ${escapeHtml(data.message || data.error)}`;
+        }
+      } catch (err) {
+        resultBox.style.background = '#ffebee';
+        resultBox.style.color = '#c62828';
+        resultBox.innerHTML = `Error: ${escapeHtml(err.message)}`;
+      } finally {
+        btn.disabled = false;
+        btn.innerText = 'Send Test';
+      }
+    }
+
+    // ==================== EMAIL PREVIEW & RESEND LOGIC ====================
+    function previewConfirmationEmail(idx) {
+      const app = submittedApplications[idx];
+      if (!app || !app.submission_id) return;
+
+      document.getElementById('emailPreviewTitle').innerText = `Receipt: ${app.job_title} at ${app.company}`;
+      document.getElementById('emailPreviewRecipient').innerText = `Target Recipient: ${app.applicant_email || 'Unspecified'} • Ref: ${app.submission_id}`;
+
+      const frame = document.getElementById('emailPreviewFrame');
+      frame.src = `/api/applications/${encodeURIComponent(app.submission_id)}/email-html?t=` + Date.now();
+      document.getElementById('emailPreviewModalBackdrop').classList.add('open');
+    }
+
+    function previewCurrentResultEmail(idx) {
+      const item = currentResults[idx];
+      if (!item || !item.submission_id) return;
+
+      document.getElementById('emailPreviewTitle').innerText = `Receipt: ${item.job.title} at ${item.job.company}`;
+      document.getElementById('emailPreviewRecipient').innerText = `Target Recipient: ${document.getElementById('applicant_email').value} • Ref: ${item.submission_id}`;
+
+      const frame = document.getElementById('emailPreviewFrame');
+      frame.src = `/api/applications/${encodeURIComponent(item.submission_id)}/email-html?t=` + Date.now();
+      document.getElementById('emailPreviewModalBackdrop').classList.add('open');
+    }
+
+    function closeEmailPreviewModal(e) {
+      if (e && e.target && e.target !== document.getElementById('emailPreviewModalBackdrop')) return;
+      document.getElementById('emailPreviewModalBackdrop').classList.remove('open');
+    }
+
+    async function resendConfirmationEmail(submissionId) {
+      if (!submissionId) return;
+      try {
+        const resp = await fetch(`/api/applications/${encodeURIComponent(submissionId)}/resend-email`, {
+          method: 'POST'
+        });
+        const data = await resp.json();
+        if (resp.ok) {
+          const dispatch = data.email_dispatch || {};
+          alert(dispatch.message || 'Confirmation email re-dispatched successfully!');
+          loadApplications();
+        } else {
+          alert('Failed to resend confirmation email: ' + (data.detail || 'Unknown error'));
+        }
+      } catch (err) {
+        alert('Error resending email: ' + err.message);
+      }
+    }
 
     // Tab Navigation Switching
     function switchTab(tabName) {
@@ -1360,6 +2193,9 @@ HTML_CONTENT = """<!DOCTYPE html>
                 <button class="btn-secondary" onclick="viewCoverLetter(${idx})">
                   Tailored Cover Letter
                 </button>
+                <button class="btn-secondary" onclick="previewCurrentResultEmail(${idx})">
+                  ✉ View Email
+                </button>
                 <button class="btn-secondary" onclick="goToApplicationLedger('${escapeHtml(item.submission_id)}')">
                   View in Applications &rarr;
                 </button>
@@ -1437,7 +2273,11 @@ HTML_CONTENT = """<!DOCTYPE html>
     // ==================== APPLICATIONS & PAIRED COVER LETTER TAB ====================
     async function loadApplications() {
       try {
-        const resp = await fetch('/api/applications');
+        let url = '/api/applications';
+        if (currentUser && currentUser.email) {
+          url += '?email=' + encodeURIComponent(currentUser.email);
+        }
+        const resp = await fetch(url);
         const data = await resp.json();
         submittedApplications = data.applications || [];
 
@@ -1478,6 +2318,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         const dateStr = app.created_at ? new Date(app.created_at).toLocaleString(undefined, {
           month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
         }) : 'Recently';
+        const emailStatus = (app.email_dispatch && app.email_dispatch.status) || 'archived_local';
 
         return `
           <div class="app-item-card ${isSelected ? 'selected' : ''}" onclick="selectApplication(${idx})">
@@ -1490,8 +2331,13 @@ HTML_CONTENT = """<!DOCTYPE html>
               </span>
             </div>
             ${app.applicant_email ? `
-              <div style="font-size:0.73rem; color:var(--text-secondary); margin-top:0.35rem">
-                &#9993; ${escapeHtml(app.applicant_email)}
+              <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.73rem; color:var(--text-secondary); margin-top:0.35rem">
+                <span>&#9993; ${escapeHtml(app.applicant_email)}</span>
+                ${emailStatus === 'sent' ? `
+                  <span style="color:#248a3d; font-weight:600">&#10003; Sent</span>
+                ` : `
+                  <span style="color:#b25e00">Archived</span>
+                `}
               </div>
             ` : ''}
           </div>
@@ -1511,6 +2357,27 @@ HTML_CONTENT = """<!DOCTYPE html>
       }) : 'Current Date';
 
       const coverLetter = app.cover_letter_text || 'Cover letter text not available on disk.';
+      const emailStatus = (app.email_dispatch && app.email_dispatch.status) || 'archived_local';
+      let emailBadgeHtml = '';
+      if (emailStatus === 'sent') {
+        emailBadgeHtml = `
+          <div class="doc-meta-badge" style="background:var(--success-bg); color:#248a3d; border-color:rgba(52,199,89,0.3)">
+            <strong>✉ Confirmation Email:</strong> Delivered to candidate inbox
+          </div>
+        `;
+      } else if (emailStatus === 'archived_local') {
+        emailBadgeHtml = `
+          <div class="doc-meta-badge" style="background:var(--warning-bg); color:#b25e00; border-color:rgba(255,159,10,0.3)">
+            <strong>✉ Confirmation Email:</strong> Archived to disk (Configure SMTP for live send)
+          </div>
+        `;
+      } else {
+        emailBadgeHtml = `
+          <div class="doc-meta-badge" style="background:#ffebee; color:#c62828; border-color:rgba(255,59,48,0.3)">
+            <strong>✉ Confirmation Email:</strong> Delivery issue
+          </div>
+        `;
+      }
 
       view.innerHTML = `
         <div class="doc-header">
@@ -1531,6 +2398,12 @@ HTML_CONTENT = """<!DOCTYPE html>
             </button>
             <button class="btn-secondary" onclick="viewAppReceipt(${idx})">
               Receipt
+            </button>
+            <button class="btn-secondary" onclick="previewConfirmationEmail(${idx})">
+              ✉ View Email
+            </button>
+            <button class="btn-secondary" onclick="resendConfirmationEmail('${escapeHtml(app.submission_id)}')">
+              ✉ Resend Email
             </button>
             ${app.portal_url && app.portal_url.startsWith('http') ? `
               <a href="${app.portal_url}" target="_blank" rel="noopener noreferrer" class="btn-secondary">
@@ -1557,6 +2430,7 @@ HTML_CONTENT = """<!DOCTYPE html>
           <div class="doc-meta-badge" style="background:var(--success-bg); color:#248a3d; border-color:rgba(52,199,89,0.3)">
             <strong>Status:</strong> ${escapeHtml(app.status || 'SUBMITTED')}
           </div>
+          ${emailBadgeHtml}
         </div>
       `;
     }
@@ -1733,15 +2607,18 @@ def apply_single(req: ApplySingleRequest):
 
 
 @app.get("/api/applications")
-def get_applications():
-    """Retrieve submitted applications paired with their generated cover letters."""
-    records_path = Path("jobpilot_applications") / "application_records.json"
+def get_applications(email: Optional[str] = None):
+    """Retrieve submitted applications paired with their generated cover letters, optionally filtered by user email."""
+    records_path = get_output_folder() / "application_records.json"
     if not records_path.exists():
         return {"status": "success", "applications": [], "count": 0}
     try:
         data = json.loads(records_path.read_text(encoding="utf-8"))
         applications = []
         for rec in reversed(data):
+            rec_email = (rec.get("applicant_email") or "").strip().lower()
+            if email and email.strip() and rec_email != email.strip().lower():
+                continue
             rec_copy = dict(rec)
             cl_path_str = rec.get("cover_letter_file")
             cl_text = ""
@@ -1761,10 +2638,172 @@ def get_applications():
         return {"status": "error", "message": str(e), "applications": [], "count": 0}
 
 
+@app.post("/api/applications/{submission_id}/resend-email")
+def resend_application_email(submission_id: str):
+    """Trigger redelivery of confirmation email receipt for an existing submission."""
+    records_path = get_output_folder() / "application_records.json"
+    if not records_path.exists():
+        raise HTTPException(status_code=404, detail="No application records found.")
+    try:
+        data = json.loads(records_path.read_text(encoding="utf-8"))
+        matching = [r for r in data if r.get("submission_id") == submission_id]
+        if not matching:
+            raise HTTPException(status_code=404, detail=f"Application {submission_id} not found.")
+        rec = matching[-1]
+        cl_path = Path(rec.get("cover_letter_file", ""))
+        cl_text = ""
+        if cl_path.exists():
+            cl_text = cl_path.read_text(encoding="utf-8", errors="replace")
+
+        email_res = send_application_confirmation_email({
+            **rec,
+            "cover_letter": cl_text
+        })
+        return {"status": "success", "email_dispatch": email_res}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/applications/{submission_id}/email-html")
+def get_application_email_html(submission_id: str):
+    """Retrieve rendered HTML body for confirmation email receipt preview."""
+    safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", submission_id)
+    html_path = get_output_folder() / "emails" / f"confirmation_{safe_id}.html"
+    if html_path.exists():
+        return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
+
+    # Fall back to rebuilding dynamically from application record
+    records_path = get_output_folder() / "application_records.json"
+    if records_path.exists():
+        try:
+            records = json.loads(records_path.read_text(encoding="utf-8"))
+            for r in records:
+                if r.get("submission_id") == submission_id:
+                    cl_path = Path(r.get("cover_letter_file", ""))
+                    cl_text = cl_path.read_text(encoding="utf-8", errors="replace") if cl_path.exists() else ""
+                    _, html_body = email_service.build_confirmation_email_content({**r, "cover_letter": cl_text})
+                    return HTMLResponse(content=html_body)
+        except Exception:
+            pass
+    raise HTTPException(status_code=404, detail="Confirmation email preview not found.")
+
+
+# ==================== AUTHENTICATION ENDPOINTS ====================
+
+@app.post("/api/auth/signup")
+def auth_sign_up(req: SignUpRequest):
+    """Register a new user account with hashed password and initial career preferences."""
+    try:
+        user = auth.create_user(
+            name=req.name,
+            email=req.email,
+            password=req.password,
+            preferred_title=req.preferred_title or "Software Engineer",
+            preferred_location=req.preferred_location or "Baltimore, MD",
+            minimum_salary=req.minimum_salary or 75000,
+            skills=req.skills or "Python, SQL, Git, Docker",
+            experience=req.experience or ""
+        )
+        token = auth.create_session(user["id"])
+        return {
+            "status": "success",
+            "token": token,
+            "user": user,
+            "message": "Account created successfully."
+        }
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=f"Registration failed: {str(err)}")
+
+
+@app.post("/api/auth/login")
+def auth_login(req: LoginRequest):
+    """Authenticate user credentials and issue session token."""
+    user = auth.authenticate_user(req.email, req.password)
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+    token = auth.create_session(user["id"])
+    return {
+        "status": "success",
+        "token": token,
+        "user": user,
+        "message": "Authenticated successfully."
+    }
+
+
+@app.get("/api/auth/me")
+def auth_me(token: Optional[str] = None):
+    """Retrieve currently authenticated user profile via session token."""
+    if not token:
+        raise HTTPException(status_code=401, detail="Session token required.")
+    user = auth.get_user_by_session(token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Session expired or invalid.")
+    return {"status": "success", "user": user}
+
+
+@app.post("/api/auth/logout")
+def auth_logout(token: Optional[str] = None):
+    """Invalidate user session token."""
+    if token:
+        auth.delete_session(token)
+    return {"status": "success", "message": "Logged out successfully."}
+
+
+@app.post("/api/auth/profile")
+def auth_update_profile(req: ProfileUpdateRequest, token: Optional[str] = None):
+    """Update profile preferences for logged-in user."""
+    if not token:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    user = auth.get_user_by_session(token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Session expired or invalid.")
+    auth.update_user_profile(user["id"], req.model_dump(exclude_unset=True))
+    updated = auth.get_user_by_session(token)
+    return {"status": "success", "user": updated}
+
+
+# ==================== EMAIL CONFIGURATION & TEST ENDPOINTS ====================
+
+@app.get("/api/email/status")
+def get_email_status():
+    """Retrieve non-sensitive SMTP dispatch status and configuration summary."""
+    return email_service.get_public_smtp_status()
+
+
+@app.post("/api/email/config")
+def update_email_config(req: SMTPConfigRequest):
+    """Update and persist SMTP delivery configuration."""
+    try:
+        res = email_service.save_smtp_settings(
+            host=req.host,
+            port=req.port,
+            user=req.user,
+            password=req.password,
+            from_name=req.from_name,
+            from_email=req.from_email,
+            use_tls=req.use_tls,
+            use_ssl=req.use_ssl
+        )
+        return {"status": "success", "config": res}
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=str(err))
+
+
+@app.post("/api/email/test")
+def test_email_dispatch(req: TestEmailRequest):
+    """Dispatch a test confirmation email to verify user's SMTP inbox delivery."""
+    if not req.recipient or "@" not in req.recipient:
+        raise HTTPException(status_code=400, detail="Valid recipient email required.")
+    res = send_test_email(req.recipient)
+    return res
+
+
 @app.get("/api/records")
 def get_records():
     """Retrieve raw application audit records."""
-    records_path = Path("jobpilot_applications") / "application_records.json"
+    records_path = get_output_folder() / "application_records.json"
     if not records_path.exists():
         return []
     try:

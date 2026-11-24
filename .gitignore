@@ -24,6 +24,9 @@ terraform.tfvars
 jobpilot_applications/receipt_*.json
 jobpilot_applications/cover_letter_*.txt
 jobpilot_applications/application_records.json
+jobpilot_applications/*.db
+jobpilot_applications/emails/
+jobpilot_applications/smtp_config.json
 
 # Archives & Temporary files
 *.zip

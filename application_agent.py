@@ -19,6 +19,7 @@ from typing import List, Optional, Dict, Any
 from google.oauth2 import service_account
 from google import genai
 from google.adk.tools import FunctionTool
+from email_service import send_application_confirmation_email
 
 
 DEFAULT_PROJECT_ID = "sustained-node-511621-s7"
@@ -27,14 +28,40 @@ DEFAULT_CREDENTIALS_FILE = "service_account.json"
 DEFAULT_OUTPUT_FOLDER = "jobpilot_applications"
 
 
+def get_output_folder() -> Path:
+    """Return storage folder for application artifacts, using /tmp on Vercel."""
+    base = Path("/tmp") if os.getenv("VERCEL") else Path(".")
+    p = base / "jobpilot_applications"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
 def get_iam_credentials(credentials_file: Optional[str] = None):
-    """Retrieve Google Cloud IAM credentials for cloud deployment."""
+    """Retrieve Google Cloud IAM credentials for cloud deployment (file or env var JSON)."""
+    # 1. Check for raw JSON string in environment variable (Vercel / Cloud Native)
+    json_str = (
+        os.getenv("GOOGLE_CREDENTIALS_JSON") or
+        os.getenv("GCP_SERVICE_ACCOUNT_JSON") or
+        os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
+    )
+    if json_str:
+        try:
+            info = json.loads(json_str)
+            return service_account.Credentials.from_service_account_info(
+                info, scopes=["https://www.googleapis.com/auth/cloud-platform"]
+            )
+        except Exception as e:
+            print(f"[!] Warning parsing GCP service account JSON: {e}")
+
+    # 2. Check for credentials file
     creds_path = credentials_file or os.getenv("GOOGLE_APPLICATION_CREDENTIALS", DEFAULT_CREDENTIALS_FILE)
     if os.path.exists(creds_path):
         return service_account.Credentials.from_service_account_file(
             creds_path,
             scopes=["https://www.googleapis.com/auth/cloud-platform"]
         )
+
+    # 3. Default application credentials
     import google.auth
     creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
     return creds
@@ -161,8 +188,7 @@ def auto_apply_job(
     Returns:
         Structured submission confirmation receipt.
     """
-    output_dir = Path(DEFAULT_OUTPUT_FOLDER)
-    output_dir.mkdir(parents=True, exist_ok=True)
+    output_dir = get_output_folder()
 
     # 1. Generate tailored cover letter using Vertex AI Gemini
     cover_letter = generate_cover_letter(
@@ -234,7 +260,16 @@ def auto_apply_job(
     receipt_path.write_text(json.dumps(receipt_data, indent=2), encoding="utf-8")
     submission_record["receipt_file"] = str(receipt_path)
 
-    # 5. Append to application records database
+    # 5. Dispatch confirmation email to applicant (SMTP or local archive)
+    email_dispatch = send_application_confirmation_email({
+        **submission_record,
+        "cover_letter": cover_letter,
+    })
+    submission_record["email_dispatch"] = email_dispatch
+    receipt_data["email_dispatch"] = email_dispatch
+    receipt_path.write_text(json.dumps(receipt_data, indent=2), encoding="utf-8")
+
+    # 6. Append to application records database
     records_path = output_dir / "application_records.json"
     try:
         records = json.loads(records_path.read_text(encoding="utf-8")) if records_path.exists() else []
@@ -257,6 +292,7 @@ def auto_apply_job(
         "cover_letter_file": str(cover_letter_path),
         "receipt_file": str(receipt_path),
         "application_record": submission_record,
+        "email_dispatch": email_dispatch,
     }
 
 
@@ -268,9 +304,8 @@ auto_apply_job_tool = FunctionTool(auto_apply_job)
 class ApplicationAgent:
     """Application Agent managing automatic job application dispatch and tracking."""
 
-    def __init__(self, output_folder=DEFAULT_OUTPUT_FOLDER):
-        self.output_folder = Path(output_folder)
-        self.output_folder.mkdir(parents=True, exist_ok=True)
+    def __init__(self, output_folder=None):
+        self.output_folder = Path(output_folder) if output_folder else get_output_folder()
         # Expose ADK tools directly
         self.cover_letter_tool = generate_cover_letter_tool
         self.auto_apply_tool = auto_apply_job_tool

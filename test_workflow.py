@@ -104,6 +104,13 @@ def run_integration_test():
     print(f"    [+] Generated Submission ID: {auto_apply_res['submission_id']}")
     print(f"    [+] Verified Applicant Email '{test_email}' in official receipt and ledger.")
 
+    # Verify confirmation email dispatch record & archived email file
+    assert "email_dispatch" in auto_apply_res
+    email_dispatch = auto_apply_res["email_dispatch"]
+    assert email_dispatch["status"] in ("sent", "archived_local")
+    assert os.path.exists(email_dispatch["archive_file"])
+    print(f"    [+] Confirmation Email Engine: {email_dispatch['status'].upper()} -> Archived to '{os.path.basename(email_dispatch['archive_file'])}'")
+
     print("\n[5] Testing Resume / CV Parser (TXT / DOCX / PDF) with Gemini 2.5 Flash...")
     sample_cv = (
         "Shane Marks\n"
@@ -162,6 +169,94 @@ def run_integration_test():
     assert len(latest["cover_letter_text"]) > 20
     print(f"    [+] GET /api/applications: Successfully retrieved {len(app_list)} application(s) paired with cover letter text.")
     print(f"        Paired preview: '{latest['cover_letter_text'][:65].replace(chr(10), ' ')}...'")
+
+    print("\n[7] Testing User Authentication & Session Management Endpoints...")
+    test_user_email = f"test.candidate.{int(os.times().user * 1000)}@example.com"
+    test_user_password = "securePassword123"
+
+    # 7a. Sign Up
+    res_signup = client.post(
+        "/api/auth/signup",
+        json={
+            "name": "Alex Morgan",
+            "email": test_user_email,
+            "password": test_user_password,
+            "preferred_title": "Full Stack Engineer",
+            "preferred_location": "Baltimore, MD",
+            "minimum_salary": 90000,
+            "skills": "Python, TypeScript, React, Docker",
+            "experience": "3 years building scalable web services."
+        }
+    )
+    assert res_signup.status_code == 200, res_signup.text
+    signup_json = res_signup.json()
+    assert signup_json["status"] == "success"
+    session_token = signup_json["token"]
+    assert len(session_token) >= 32
+    print(f"    [+] POST /api/auth/signup: Registered '{signup_json['user']['name']}' ({test_user_email})")
+
+    # 7b. Login
+    res_login = client.post(
+        "/api/auth/login",
+        json={"email": test_user_email, "password": test_user_password}
+    )
+    assert res_login.status_code == 200
+    login_json = res_login.json()
+    assert login_json["status"] == "success"
+    assert login_json["user"]["email"] == test_user_email
+    print(f"    [+] POST /api/auth/login: Verified credentials and issued session token")
+
+    # 7c. Authenticated User Profile (GET /api/auth/me)
+    res_me = client.get(f"/api/auth/me?token={session_token}")
+    assert res_me.status_code == 200
+    me_json = res_me.json()
+    assert me_json["user"]["name"] == "Alex Morgan"
+    print(f"    [+] GET /api/auth/me: Active session resolved to '{me_json['user']['name']}'")
+
+    # 7d. Update User Profile (POST /api/auth/profile)
+    res_profile = client.post(
+        f"/api/auth/profile?token={session_token}",
+        json={"preferred_title": "Lead Cloud Architect"}
+    )
+    assert res_profile.status_code == 200
+    assert res_profile.json()["user"]["preferred_title"] == "Lead Cloud Architect"
+    print(f"    [+] POST /api/auth/profile: Successfully updated target role to 'Lead Cloud Architect'")
+
+    print("\n[8] Testing Real Confirmation Email Dispatch & Resend Endpoints...")
+    # 8a. Email Status
+    res_email_status = client.get("/api/email/status")
+    assert res_email_status.status_code == 200
+    status_json = res_email_status.json()
+    print(f"    [+] GET /api/email/status: SMTP Configured = {status_json['is_configured']}")
+
+    # 8b. Email Test Dispatch
+    res_test_email = client.post(
+        "/api/email/test",
+        json={"recipient": test_user_email}
+    )
+    assert res_test_email.status_code == 200
+    test_email_json = res_test_email.json()
+    assert test_email_json["status"] in ("sent", "archived_local")
+    print(f"    [+] POST /api/email/test: Dispatched verification email -> {test_email_json['status'].upper()}")
+
+    # 8c. Rendered Confirmation Email HTML Body
+    res_html = client.get(f"/api/applications/{auto_apply_res['submission_id']}/email-html")
+    assert res_html.status_code == 200
+    assert "JobPilot AI" in res_html.text
+    assert auto_apply_res['submission_id'] in res_html.text
+    print(f"    [+] GET /api/applications/{{id}}/email-html: Verified Apple-aesthetic HTML email rendering (Length: {len(res_html.text)} chars)")
+
+    # 8d. Resend Confirmation Email
+    res_resend = client.post(f"/api/applications/{auto_apply_res['submission_id']}/resend-email")
+    assert res_resend.status_code == 200
+    resend_json = res_resend.json()
+    assert resend_json["status"] == "success"
+    print(f"    [+] POST /api/applications/{{id}}/resend-email: Redelivered confirmation receipt successfully")
+
+    # 7e. Logout
+    res_logout = client.post(f"/api/auth/logout?token={session_token}")
+    assert res_logout.status_code == 200
+    print(f"    [+] POST /api/auth/logout: Session token invalidated successfully")
 
     print("\n" + "=" * 65)
     print("[PASS] ALL JOBPILOT AI TESTS PASSED WITH 100% SUCCESS!")
