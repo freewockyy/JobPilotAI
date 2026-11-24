@@ -1205,38 +1205,38 @@ HTML_CONTENT = """<!DOCTYPE html>
           <form id="jobForm" onsubmit="handleSearch(event)">
             <div class="form-group">
               <label class="form-label">Full Name</label>
-              <input type="text" id="applicant_name" class="form-input" value="FirstName LastName" placeholder="FirstName LastName" required>
+              <input type="text" id="applicant_name" class="form-input" placeholder="e.g. John Doe" required>
             </div>
 
             <div class="form-group">
               <label class="form-label">Applicant Email</label>
-              <input type="email" id="applicant_email" class="form-input" value="example@email.com" placeholder="example@email.com" required>
+              <input type="email" id="applicant_email" class="form-input" placeholder="e.g. john.doe@example.com" required>
             </div>
 
             <div class="form-group">
               <label class="form-label">Target Role</label>
-              <input type="text" id="job_title" class="form-input" value="Software Engineer" placeholder="e.g. Python Developer" required>
+              <input type="text" id="job_title" class="form-input" placeholder="e.g. Software Engineer" required>
             </div>
 
             <div class="form-group">
               <label class="form-label">Preferred Location</label>
-              <input type="text" id="preferred_location" class="form-input" value="Baltimore, MD" placeholder="e.g. Baltimore, MD or Remote" required>
+              <input type="text" id="preferred_location" class="form-input" placeholder="e.g. Baltimore, MD or Remote" required>
             </div>
 
             <div class="form-group">
               <label class="form-label">Minimum Salary ($ / yr)</label>
-              <input type="number" id="minimum_salary" class="form-input" value="75000" step="1000">
+              <input type="number" id="minimum_salary" class="form-input" placeholder="e.g. 75000" step="1000">
             </div>
 
             <div class="form-group">
               <label class="form-label">Your Skills (Comma Separated)</label>
-              <input type="text" id="user_skills" class="form-input" value="Python, SQL, Git, Docker" placeholder="Comma separated" oninput="renderSkillChips(this.value)">
+              <input type="text" id="user_skills" class="form-input" placeholder="e.g. Python, SQL, Git, Docker (comma separated)" oninput="renderSkillChips(this.value)">
               <div id="skillsPills" class="skills-chips"></div>
             </div>
 
             <div class="form-group">
               <label class="form-label">Background / Experience Summary</label>
-              <textarea id="experience" class="form-textarea" placeholder="B.S. in Computer Science with software development project experience">B.S. in Computer Science with software development project experience</textarea>
+              <textarea id="experience" class="form-textarea" placeholder="Brief summary of your background, experience, or education..."></textarea>
             </div>
 
             <div class="form-group" style="margin-top: 1.4rem;">
@@ -1358,7 +1358,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         <form onsubmit="handleSignInSubmit(event)">
           <div class="form-group">
             <label class="form-label">Email Address</label>
-            <input type="email" id="loginEmail" class="form-input" placeholder="example@email.com" required>
+            <input type="email" id="loginEmail" class="form-input" placeholder="you@example.com" required>
           </div>
           <div class="form-group">
             <label class="form-label">Password</label>
@@ -1384,11 +1384,11 @@ HTML_CONTENT = """<!DOCTYPE html>
         <form onsubmit="handleSignUpSubmit(event)">
           <div class="form-group">
             <label class="form-label">Full Name</label>
-            <input type="text" id="signupName" class="form-input" placeholder="FirstName LastName" required>
+            <input type="text" id="signupName" class="form-input" placeholder="Full Name" required>
           </div>
           <div class="form-group">
             <label class="form-label">Email Address</label>
-            <input type="email" id="signupEmail" class="form-input" placeholder="example@email.com" required>
+            <input type="email" id="signupEmail" class="form-input" placeholder="you@example.com" required>
           </div>
           <div class="form-group">
             <label class="form-label">Password (6+ chars)</label>
@@ -1396,11 +1396,11 @@ HTML_CONTENT = """<!DOCTYPE html>
           </div>
           <div class="form-group">
             <label class="form-label">Target Role (Optional)</label>
-            <input type="text" id="signupTitle" class="form-input" value="Software Engineer" placeholder="e.g. Software Engineer">
+            <input type="text" id="signupTitle" class="form-input" placeholder="e.g. Software Engineer">
           </div>
           <div class="form-group">
             <label class="form-label">Preferred Location (Optional)</label>
-            <input type="text" id="signupLocation" class="form-input" value="Baltimore, MD" placeholder="e.g. Baltimore, MD">
+            <input type="text" id="signupLocation" class="form-input" placeholder="e.g. Baltimore, MD or Remote">
           </div>
           <button type="submit" id="signupSubmitBtn" class="btn-primary" style="margin-top:1.25rem;">
             <span id="signupSubmitText">Create Account</span>
