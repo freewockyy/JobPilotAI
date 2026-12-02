@@ -13,7 +13,7 @@ import re
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
-from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi import FastAPI, HTTPException, UploadFile, File, Header
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -94,6 +94,7 @@ class SearchApplyRequest(BaseModel):
     user_skills: List[str] = Field(default_factory=lambda: ["Python", "Problem Solving"])
     experience: str = Field(default="")
     auto_apply_threshold: int = Field(default=80)
+    token: Optional[str] = Field(default=None)
 
 
 class ApplySingleRequest(BaseModel):
@@ -103,6 +104,7 @@ class ApplySingleRequest(BaseModel):
     user_skills: List[str]
     experience: str = ""
     match_score: int = 100
+    token: Optional[str] = Field(default=None)
 
 
 class SignUpRequest(BaseModel):
@@ -114,11 +116,17 @@ class SignUpRequest(BaseModel):
     minimum_salary: Optional[int] = 75000
     skills: Optional[str] = "Python, SQL, Git, Docker"
     experience: Optional[str] = ""
+    claim_submission_ids: List[str] = Field(default_factory=list)
 
 
 class LoginRequest(BaseModel):
     email: str
     password: str
+    claim_submission_ids: List[str] = Field(default_factory=list)
+
+
+class ClaimApplicationsRequest(BaseModel):
+    submission_ids: List[str] = Field(default_factory=list)
 
 
 class ProfileUpdateRequest(BaseModel):
@@ -1280,9 +1288,10 @@ HTML_CONTENT = """<!DOCTYPE html>
 
     <!-- ==================== TAB 2: APPLICATIONS & PAIRED COVER LETTERS ==================== -->
     <div id="pane-apps" class="tab-pane">
-      <div class="hero" style="margin-bottom: 2rem;">
+      <div class="hero" style="margin-bottom: 1.5rem;">
         <h1>Submitted Applications</h1>
         <p>Review every autonomous application dispatched by JobPilot AI, paired side-by-side with its Gemini-generated cover letter and submission receipt.</p>
+        <div id="appsScopeBanner" style="margin-top: 1rem; display:inline-flex; align-items:center; gap:0.5rem; font-size:0.82rem; padding:0.4rem 0.9rem; border-radius:980px; background:var(--surface-subtle); border:1px solid var(--border); color:var(--text-secondary);"></div>
       </div>
 
       <div class="app-ledger-layout">
@@ -1530,13 +1539,37 @@ HTML_CONTENT = """<!DOCTYPE html>
     let currentUser = null;
     let currentToken = localStorage.getItem('jobpilot_session_token') || null;
 
+    // Guest submission ID tracking for seamless claiming on login/signup
+    function getGuestSubmissionIds() {
+      try {
+        const raw = localStorage.getItem('jobpilot_guest_submissions');
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function addGuestSubmissionId(subId) {
+      if (!subId) return;
+      const list = getGuestSubmissionIds();
+      if (!list.includes(subId)) {
+        list.push(subId);
+        localStorage.setItem('jobpilot_guest_submissions', JSON.stringify(list));
+      }
+    }
+
+    function clearGuestSubmissionIds() {
+      localStorage.removeItem('jobpilot_guest_submissions');
+    }
+
     // Initial setup
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
       renderSkillChips(document.getElementById('user_skills').value);
       setupDragDrop();
-      checkAuth();
+      await checkAuth();
       loadEmailStatus();
-      loadApplications();
+      await loadApplications();
     });
 
     // ==================== AUTHENTICATION & SESSION LOGIC ====================
@@ -1682,10 +1715,11 @@ HTML_CONTENT = """<!DOCTYPE html>
       spinner.style.display = 'block';
 
       try {
+        const guestIds = getGuestSubmissionIds();
         const resp = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password })
+          body: JSON.stringify({ email, password, claim_submission_ids: guestIds })
         });
         const data = await resp.json();
         if (!resp.ok) {
@@ -1695,10 +1729,11 @@ HTML_CONTENT = """<!DOCTYPE html>
         currentToken = data.token;
         currentUser = data.user;
         localStorage.setItem('jobpilot_session_token', currentToken);
+        clearGuestSubmissionIds();
 
         renderLoggedInNav();
         applyUserToProfile(currentUser);
-        loadApplications();
+        await loadApplications();
         showAuthSuccess('Welcome back, ' + currentUser.name + '!');
         setTimeout(() => closeAuthModal(), 900);
       } catch (err) {
@@ -1717,8 +1752,11 @@ HTML_CONTENT = """<!DOCTYPE html>
       const name = document.getElementById('signupName').value.trim();
       const email = document.getElementById('signupEmail').value.trim();
       const password = document.getElementById('signupPassword').value;
-      const title = document.getElementById('signupTitle').value.trim();
-      const loc = document.getElementById('signupLocation').value.trim();
+      const title = document.getElementById('signupTitle').value.trim() || document.getElementById('job_title').value.trim();
+      const loc = document.getElementById('signupLocation').value.trim() || document.getElementById('preferred_location').value.trim();
+      const existingSkills = document.getElementById('user_skills').value.trim();
+      const existingExp = document.getElementById('experience').value.trim();
+      const existingSalary = parseInt(document.getElementById('minimum_salary').value) || 75000;
 
       const btnText = document.getElementById('signupSubmitText');
       const spinner = document.getElementById('signupSpinner');
@@ -1729,13 +1767,18 @@ HTML_CONTENT = """<!DOCTYPE html>
       spinner.style.display = 'block';
 
       try {
+        const guestIds = getGuestSubmissionIds();
         const resp = await fetch('/api/auth/signup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             name, email, password,
             preferred_title: title || 'Software Engineer',
-            preferred_location: loc || 'Baltimore, MD'
+            preferred_location: loc || 'Baltimore, MD',
+            minimum_salary: existingSalary,
+            skills: existingSkills || 'Python, SQL, Git, Docker',
+            experience: existingExp || '',
+            claim_submission_ids: guestIds
           })
         });
         const data = await resp.json();
@@ -1746,10 +1789,11 @@ HTML_CONTENT = """<!DOCTYPE html>
         currentToken = data.token;
         currentUser = data.user;
         localStorage.setItem('jobpilot_session_token', currentToken);
+        clearGuestSubmissionIds();
 
         renderLoggedInNav();
         applyUserToProfile(currentUser);
-        loadApplications();
+        await loadApplications();
         showAuthSuccess('Account created! Welcome, ' + currentUser.name + '.');
         setTimeout(() => closeAuthModal(), 900);
       } catch (err) {
@@ -1773,7 +1817,7 @@ HTML_CONTENT = """<!DOCTYPE html>
       currentToken = null;
       currentUser = null;
       renderLoggedOutNav();
-      loadApplications();
+      await loadApplications();
     }
 
     function quickFillDemoUser() {
@@ -1960,7 +2004,7 @@ HTML_CONTENT = """<!DOCTYPE html>
     }
 
     // Tab Navigation Switching
-    function switchTab(tabName) {
+    async function switchTab(tabName) {
       document.getElementById('pane-search').classList.remove('active');
       document.getElementById('pane-apps').classList.remove('active');
       document.getElementById('tabNavSearch').classList.remove('active');
@@ -1972,7 +2016,7 @@ HTML_CONTENT = """<!DOCTYPE html>
       } else {
         document.getElementById('pane-apps').classList.add('active');
         document.getElementById('tabNavApps').classList.add('active');
-        loadApplications();
+        await loadApplications();
       }
     }
 
@@ -2115,8 +2159,30 @@ HTML_CONTENT = """<!DOCTYPE html>
         minimum_salary: parseInt(document.getElementById('minimum_salary').value) || 0,
         user_skills: document.getElementById('user_skills').value.split(',').map(s => s.trim()).filter(Boolean),
         experience: document.getElementById('experience').value.trim(),
-        auto_apply_threshold: parseInt(document.getElementById('auto_apply_threshold').value) || 80
+        auto_apply_threshold: parseInt(document.getElementById('auto_apply_threshold').value) || 80,
+        token: currentToken
       };
+
+      // Sync latest preferences to logged-in profile if authenticated
+      if (currentToken && currentUser) {
+        fetch('/api/auth/profile?token=' + encodeURIComponent(currentToken), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: payload.applicant_name,
+            preferred_title: payload.job_title,
+            preferred_location: payload.preferred_location,
+            minimum_salary: payload.minimum_salary,
+            skills: payload.user_skills.join(', '),
+            experience: payload.experience
+          })
+        }).then(r => r.ok ? r.json() : null).then(res => {
+          if (res && res.user) {
+            currentUser = res.user;
+            renderLoggedInNav();
+          }
+        }).catch(() => {});
+      }
 
       try {
         const resp = await fetch('/api/search-and-apply', {
@@ -2127,9 +2193,17 @@ HTML_CONTENT = """<!DOCTYPE html>
         const data = await resp.json();
         currentResults = data.jobs || [];
 
+        if (!currentUser) {
+          currentResults.forEach(item => {
+            if (item.auto_applied && item.submission_id) {
+              addGuestSubmissionId(item.submission_id);
+            }
+          });
+        }
+
         renderResults(data);
         // Refresh applications ledger count
-        loadApplications();
+        await loadApplications();
       } catch (err) {
         feed.innerHTML = `
           <div class="card" style="border-left: 4px solid #ff3b30; color:#ff3b30">
@@ -2189,6 +2263,7 @@ HTML_CONTENT = """<!DOCTYPE html>
             <div class="job-meta">
               <span class="meta-chip salary">$${job.salary ? Number(job.salary).toLocaleString() : 'N/A'}</span>
               <span class="meta-chip">${escapeHtml(job.source || 'Real-Time Web')}</span>
+              ${job.link_verified ? `<span class="meta-chip" style="background:var(--success-bg); color:#248a3d; border-color:rgba(52,199,89,0.25); font-weight:600">&#10003; Verified Live Link</span>` : ''}
               ${(job.skills || []).map(s => `<span class="meta-chip">${escapeHtml(s)}</span>`).join('')}
             </div>
 
@@ -2269,7 +2344,8 @@ HTML_CONTENT = """<!DOCTYPE html>
             applicant_email: applicantEmail,
             user_skills: skills,
             experience: exp,
-            match_score: item.score
+            match_score: item.score,
+            token: currentToken
           })
         });
         const resData = await resp.json();
@@ -2277,8 +2353,11 @@ HTML_CONTENT = """<!DOCTYPE html>
         item.submission_id = resData.submission_id;
         item.receipt = resData.application_record;
         item.cover_letter = resData.cover_letter;
+        if (!currentUser && resData.submission_id) {
+          addGuestSubmissionId(resData.submission_id);
+        }
         renderResults({ jobs: currentResults });
-        loadApplications();
+        await loadApplications();
       } catch (err) {
         alert('Failed to package application: ' + err.message);
         btn.innerText = 'Generate Application Package';
@@ -2290,23 +2369,40 @@ HTML_CONTENT = """<!DOCTYPE html>
     async function loadApplications() {
       try {
         let url = '/api/applications';
-        if (currentUser && currentUser.email) {
+        if (currentToken) {
+          url += '?token=' + encodeURIComponent(currentToken);
+        } else if (currentUser && currentUser.email) {
           url += '?email=' + encodeURIComponent(currentUser.email);
         }
         const resp = await fetch(url);
         const data = await resp.json();
         submittedApplications = data.applications || [];
 
-        // Update nav badge
+        // Update nav badge cleanly
         const badge = document.getElementById('navAppCount');
         if (badge) {
           badge.innerText = submittedApplications.length;
-          if (submittedApplications.length > 0) badge.classList.add('green');
+          if (submittedApplications.length > 0) {
+            badge.classList.add('green');
+          } else {
+            badge.classList.remove('green');
+          }
+        }
+
+        // Update cohesive scope banner in Applications tab
+        const scopeBanner = document.getElementById('appsScopeBanner');
+        if (scopeBanner) {
+          if (currentUser) {
+            scopeBanner.innerHTML = `<span style="color:#248a3d; font-weight:600">&#10003; Signed in:</span> Showing applications &amp; cover letters saved to <strong>${escapeHtml(currentUser.name)}</strong> (${escapeHtml(currentUser.email)})`;
+          } else {
+            scopeBanner.innerHTML = `<span>Guest Session &bull; <a href="#" onclick="openAuthModal('signin'); return false;" style="color:var(--accent); font-weight:600; text-decoration:none;">Sign in</a> or <a href="#" onclick="openAuthModal('signup'); return false;" style="color:var(--accent); font-weight:600; text-decoration:none;">Create account</a> to save applications to your profile</span>`;
+          }
         }
 
         renderApplicationsList();
         if (submittedApplications.length > 0) {
-          selectApplication(0);
+          const safeIdx = (selectedAppIndex >= 0 && selectedAppIndex < submittedApplications.length) ? selectedAppIndex : 0;
+          selectApplication(safeIdx);
         } else {
           renderEmptyCoverLetter();
         }
@@ -2486,8 +2582,8 @@ HTML_CONTENT = """<!DOCTYPE html>
       document.getElementById('modalBackdrop').classList.add('open');
     }
 
-    function goToApplicationLedger(submissionId) {
-      switchTab('apps');
+    async function goToApplicationLedger(submissionId) {
+      await switchTab('apps');
       const idx = submittedApplications.findIndex(a => a.submission_id === submissionId);
       if (idx !== -1) {
         selectApplication(idx);
@@ -2496,9 +2592,12 @@ HTML_CONTENT = """<!DOCTYPE html>
 
     async function openRecordsModal() {
       try {
-        const resp = await fetch('/api/records');
+        const url = currentToken ? ('/api/records?token=' + encodeURIComponent(currentToken)) : '/api/records';
+        const resp = await fetch(url);
         const records = await resp.json();
-        document.getElementById('modalTitle').innerText = 'Application Audit Ledger (Raw JSON)';
+        document.getElementById('modalTitle').innerText = currentUser
+          ? `Audit Ledger · ${currentUser.email}`
+          : 'Application Audit Ledger (Guest Session)';
         document.getElementById('modalPre').innerText = JSON.stringify(records, null, 2);
         document.getElementById('modalBackdrop').classList.add('open');
       } catch (e) {
@@ -2525,6 +2624,93 @@ HTML_CONTENT = """<!DOCTYPE html>
 """
 
 
+def _extract_token(token_param: Optional[str] = None, authorization: Optional[str] = None) -> Optional[str]:
+    """Extract session token from query/body parameter or Bearer Authorization header."""
+    if token_param and token_param.strip():
+        return token_param.strip()
+    if authorization and authorization.strip().lower().startswith("bearer "):
+        return authorization.strip()[7:].strip()
+    return None
+
+
+def _resolve_session_user(token_param: Optional[str] = None, authorization: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """Resolve authenticated user dict from session token if valid, else None."""
+    tok = _extract_token(token_param, authorization)
+    if not tok:
+        return None
+    return auth.get_user_by_session(tok)
+
+
+def _record_belongs_to_user(rec: Dict[str, Any], user: Dict[str, Any]) -> bool:
+    """Determine whether an application record belongs to the authenticated user."""
+    user_id = user.get("id")
+    user_email = (user.get("email") or "").strip().lower()
+
+    rec_uid = rec.get("user_id")
+    rec_acct_email = (rec.get("account_email") or "").strip().lower()
+    rec_app_email = (rec.get("applicant_email") or "").strip().lower()
+
+    if rec_uid is not None and user_id is not None and rec_uid == user_id:
+        return True
+    if rec_acct_email and user_email and rec_acct_email == user_email:
+        return True
+    # Match unowned legacy/pre-auth records created with this user's email
+    if rec_uid is None and not rec_acct_email and rec_app_email and rec_app_email == user_email:
+        return True
+    return False
+
+
+def _claim_applications_for_user(user: Dict[str, Any], submission_ids: Optional[List[str]] = None) -> int:
+    """Associate unowned guest/legacy applications (matching IDs or user email) with the signed-in user."""
+    records_path = get_output_folder() / "application_records.json"
+    if not records_path.exists():
+        return 0
+
+    claim_set = {sid.strip() for sid in (submission_ids or []) if sid and sid.strip()}
+    user_email = (user.get("email") or "").strip().lower()
+    user_id = user.get("id")
+
+    try:
+        records = json.loads(records_path.read_text(encoding="utf-8"))
+        if not isinstance(records, list):
+            return 0
+    except Exception:
+        return 0
+
+    claimed = 0
+    for rec in records:
+        if rec.get("user_id") is not None or rec.get("account_email"):
+            continue
+        sub_id = (rec.get("submission_id") or "").strip()
+        rec_email = (rec.get("applicant_email") or "").strip().lower()
+        if (sub_id and sub_id in claim_set) or (user_email and rec_email == user_email):
+            rec["user_id"] = user_id
+            rec["account_email"] = user_email
+            claimed += 1
+
+    if claimed > 0:
+        records_path.write_text(json.dumps(records, indent=2), encoding="utf-8")
+    return claimed
+
+
+def _resolve_cover_letter_text(cl_path_str: Optional[str]) -> str:
+    """Locate and read cover letter text across relative or serverless output paths."""
+    if not cl_path_str:
+        return ""
+    candidates = [
+        Path(cl_path_str),
+        Path(".") / cl_path_str,
+        get_output_folder() / Path(cl_path_str).name,
+    ]
+    for p in candidates:
+        if p.exists() and p.is_file():
+            try:
+                return p.read_text(encoding="utf-8", errors="replace")
+            except Exception:
+                continue
+    return ""
+
+
 @app.get("/", response_class=HTMLResponse)
 def index():
     """Serve the minimal Apple-aesthetic single-page interface."""
@@ -2549,9 +2735,11 @@ async def upload_resume(file: UploadFile = File(...)):
 
 
 @app.post("/api/search-and-apply")
-def search_and_apply(req: SearchApplyRequest):
-    """Real-time live web job search, Gemini holistic scoring, and autonomous auto-apply."""
-    # 1. Search live web postings
+def search_and_apply(req: SearchApplyRequest, authorization: Optional[str] = Header(default=None)):
+    """Real-time live web job search with URL verification, Gemini holistic scoring, and autonomous auto-apply."""
+    user = _resolve_session_user(req.token, authorization)
+
+    # 1. Search & verify live web postings
     jobs = search_agent.search_jobs(
         job_title=req.job_title,
         location=req.preferred_location,
@@ -2586,6 +2774,8 @@ def search_and_apply(req: SearchApplyRequest):
                 user_skills=req.user_skills,
                 experience=req.experience,
                 match_score=score,
+                user_id=user["id"] if user else None,
+                account_email=user["email"] if user else "",
             )
             submission_id = app_res.get("submission_id")
             receipt = app_res.get("application_record")
@@ -2609,8 +2799,9 @@ def search_and_apply(req: SearchApplyRequest):
 
 
 @app.post("/api/apply-single")
-def apply_single(req: ApplySingleRequest):
+def apply_single(req: ApplySingleRequest, authorization: Optional[str] = Header(default=None)):
     """Manually trigger application packaging for a specific role."""
+    user = _resolve_session_user(req.token, authorization)
     res = app_agent.auto_apply(
         job=req.job,
         applicant_name=req.applicant_name,
@@ -2618,38 +2809,55 @@ def apply_single(req: ApplySingleRequest):
         user_skills=req.user_skills,
         experience=req.experience,
         match_score=req.match_score,
+        user_id=user["id"] if user else None,
+        account_email=user["email"] if user else "",
     )
     return res
 
 
 @app.get("/api/applications")
-def get_applications(email: Optional[str] = None):
-    """Retrieve submitted applications paired with their generated cover letters, optionally filtered by user email."""
+def get_applications(
+    token: Optional[str] = None,
+    email: Optional[str] = None,
+    authorization: Optional[str] = Header(default=None),
+):
+    """Retrieve submitted applications paired with cover letters, scoped cohesively to the logged-in user or guest session."""
+    user = _resolve_session_user(token, authorization)
     records_path = get_output_folder() / "application_records.json"
     if not records_path.exists():
-        return {"status": "success", "applications": [], "count": 0}
+        return {
+            "status": "success",
+            "applications": [],
+            "count": 0,
+            "viewer_scope": "authenticated" if user else "guest",
+            "viewer_email": user["email"] if user else None,
+        }
     try:
         data = json.loads(records_path.read_text(encoding="utf-8"))
         applications = []
         for rec in reversed(data):
-            rec_email = (rec.get("applicant_email") or "").strip().lower()
-            if email and email.strip() and rec_email != email.strip().lower():
-                continue
+            if user is not None:
+                if not _record_belongs_to_user(rec, user):
+                    continue
+            elif email and email.strip():
+                rec_email = (rec.get("applicant_email") or "").strip().lower()
+                if rec_email != email.strip().lower():
+                    continue
+            else:
+                # Logged out: show unowned/guest applications only (do not leak private account records)
+                if rec.get("user_id") is not None or rec.get("account_email"):
+                    continue
+
             rec_copy = dict(rec)
-            cl_path_str = rec.get("cover_letter_file")
-            cl_text = ""
-            if cl_path_str:
-                p = Path(cl_path_str)
-                if not p.exists():
-                    p = Path(".") / cl_path_str
-                if p.exists():
-                    try:
-                        cl_text = p.read_text(encoding="utf-8", errors="replace")
-                    except Exception:
-                        cl_text = ""
-            rec_copy["cover_letter_text"] = cl_text
+            rec_copy["cover_letter_text"] = _resolve_cover_letter_text(rec.get("cover_letter_file"))
             applications.append(rec_copy)
-        return {"status": "success", "applications": applications, "count": len(applications)}
+        return {
+            "status": "success",
+            "applications": applications,
+            "count": len(applications),
+            "viewer_scope": "authenticated" if user else "guest",
+            "viewer_email": user["email"] if user else None,
+        }
     except Exception as e:
         return {"status": "error", "message": str(e), "applications": [], "count": 0}
 
@@ -2666,10 +2874,7 @@ def resend_application_email(submission_id: str):
         if not matching:
             raise HTTPException(status_code=404, detail=f"Application {submission_id} not found.")
         rec = matching[-1]
-        cl_path = Path(rec.get("cover_letter_file", ""))
-        cl_text = ""
-        if cl_path.exists():
-            cl_text = cl_path.read_text(encoding="utf-8", errors="replace")
+        cl_text = _resolve_cover_letter_text(rec.get("cover_letter_file"))
 
         email_res = send_application_confirmation_email({
             **rec,
@@ -2695,8 +2900,7 @@ def get_application_email_html(submission_id: str):
             records = json.loads(records_path.read_text(encoding="utf-8"))
             for r in records:
                 if r.get("submission_id") == submission_id:
-                    cl_path = Path(r.get("cover_letter_file", ""))
-                    cl_text = cl_path.read_text(encoding="utf-8", errors="replace") if cl_path.exists() else ""
+                    cl_text = _resolve_cover_letter_text(r.get("cover_letter_file"))
                     _, html_body = email_service.build_confirmation_email_content({**r, "cover_letter": cl_text})
                     return HTMLResponse(content=html_body)
         except Exception:
@@ -2721,10 +2925,12 @@ def auth_sign_up(req: SignUpRequest):
             experience=req.experience or ""
         )
         token = auth.create_session(user["id"])
+        claimed = _claim_applications_for_user(user, req.claim_submission_ids)
         return {
             "status": "success",
             "token": token,
             "user": user,
+            "claimed_count": claimed,
             "message": "Account created successfully."
         }
     except ValueError as err:
@@ -2740,12 +2946,28 @@ def auth_login(req: LoginRequest):
     if not user:
         raise HTTPException(status_code=401, detail="Invalid email or password.")
     token = auth.create_session(user["id"])
+    claimed = _claim_applications_for_user(user, req.claim_submission_ids)
     return {
         "status": "success",
         "token": token,
         "user": user,
+        "claimed_count": claimed,
         "message": "Authenticated successfully."
     }
+
+
+@app.post("/api/auth/claim-applications")
+def auth_claim_applications(
+    req: ClaimApplicationsRequest,
+    token: Optional[str] = None,
+    authorization: Optional[str] = Header(default=None),
+):
+    """Claim guest-session applications into the currently authenticated user's account."""
+    user = _resolve_session_user(token, authorization)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    claimed = _claim_applications_for_user(user, req.submission_ids)
+    return {"status": "success", "claimed_count": claimed}
 
 
 @app.get("/api/auth/me")
@@ -2817,13 +3039,20 @@ def test_email_dispatch(req: TestEmailRequest):
 
 
 @app.get("/api/records")
-def get_records():
-    """Retrieve raw application audit records."""
+def get_records(
+    token: Optional[str] = None,
+    authorization: Optional[str] = Header(default=None),
+):
+    """Retrieve application audit records scoped cohesively to the active user or guest session."""
+    user = _resolve_session_user(token, authorization)
     records_path = get_output_folder() / "application_records.json"
     if not records_path.exists():
         return []
     try:
-        return json.loads(records_path.read_text(encoding="utf-8"))
+        data = json.loads(records_path.read_text(encoding="utf-8"))
+        if user is not None:
+            return [rec for rec in data if _record_belongs_to_user(rec, user)]
+        return [rec for rec in data if rec.get("user_id") is None and not rec.get("account_email")]
     except Exception:
         return []
 

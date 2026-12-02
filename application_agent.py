@@ -168,6 +168,8 @@ def auto_apply_job(
     url: str = "",
     match_score: int = 100,
     applicant_email: str = "",
+    user_id: Optional[int] = None,
+    account_email: str = "",
 ) -> Dict[str, Any]:
     """Native Agent Builder ADK Tool: Automatically generates a tailored cover letter and submits an application for highly compatible jobs.
 
@@ -184,6 +186,8 @@ def auto_apply_job(
         url: Link to job posting or portal.
         match_score: Compatibility score (0-100).
         applicant_email: Candidate email address.
+        user_id: Authenticated user ID (when logged in).
+        account_email: Authenticated account email (when logged in).
 
     Returns:
         Structured submission confirmation receipt.
@@ -215,6 +219,7 @@ def auto_apply_job(
 
     # 4. Generate Application Submission Record & Official Receipt
     portal_dest = url if url else "JobPilot Cloud Direct Dispatch"
+    normalized_acct_email = account_email.strip().lower() if account_email else ""
     submission_record = {
         "submission_id": submission_id,
         "created_at": now.isoformat(timespec="seconds"),
@@ -225,6 +230,8 @@ def auto_apply_job(
         "salary": salary,
         "applicant_name": applicant_name,
         "applicant_email": applicant_email,
+        "user_id": user_id,
+        "account_email": normalized_acct_email,
         "skills": user_skills,
         "experience": experience,
         "match_score": match_score,
@@ -249,6 +256,8 @@ def auto_apply_job(
         "applicant": {
             "name": applicant_name,
             "email": applicant_email,
+            "user_id": user_id,
+            "account_email": normalized_acct_email,
             "matched_skills": user_skills,
             "compatibility_score": f"{match_score}%",
         },
@@ -317,7 +326,9 @@ class ApplicationAgent:
         user_skills: List[str],
         experience: str = "",
         match_score: int = 100,
-        applicant_email: str = ""
+        applicant_email: str = "",
+        user_id: Optional[int] = None,
+        account_email: str = "",
     ) -> Dict[str, Any]:
         """Automatically package and submit application for a highly compatible job."""
         title = job.get("title", "Software Professional")
@@ -344,7 +355,9 @@ class ApplicationAgent:
             job_description=description,
             url=url,
             match_score=match_score,
-            applicant_email=applicant_email
+            applicant_email=applicant_email,
+            user_id=user_id,
+            account_email=account_email,
         )
 
     def generate_cover_letter(

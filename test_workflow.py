@@ -16,7 +16,7 @@ import io
 import json
 import sys
 from main import build_adk_coordinator_agent
-from job_search_agent import JobSearchAgent
+from job_search_agent import JobSearchAgent, verify_job_url
 from job_match_agent import JobMatchAgent
 from application_agent import ApplicationAgent
 from resume_parser import parse_resume_content
@@ -33,16 +33,23 @@ def run_integration_test():
     assert "auto_apply_job" in tool_names
     print(f"    [+] ADK Agent '{coordinator.name}' loaded with tools: {tool_names}")
 
-    print("\n[2] Testing Real-Time Live Web Job Search (Google Search Grounding)...")
+    print("\n[2] Testing Real-Time Live Web Job Search + Active URL Verification...")
+    # 2a. Verify URL verification check catches dead/placeholder URLs
+    dead_check = verify_job_url("https://www.ziprecruiter.com/jobs/fake/software-engineer-123456789")
+    assert dead_check["is_live"] is False
+    print(f"    [+] Rejected dead/placeholder URL ({dead_check['reason']})")
+
     search_agent = JobSearchAgent()
     live_jobs = search_agent.search_jobs(
         job_title="Software Engineer",
         location="Baltimore, MD",
         mode="live"
     )
-    print(f"    [+] Total live jobs retrieved from web: {len(live_jobs)}")
+    print(f"    [+] Total live verified jobs retrieved: {len(live_jobs)}")
     for j in live_jobs[:3]:
-        print(f"        - [{j.get('source')}] {j.get('title')} at {j.get('company')} ({j.get('location')})")
+        print(f"        - [{j.get('source')}] {j.get('title')} at {j.get('company')} ({j.get('location')}) | HTTP {j.get('link_status')} | {j.get('url')}")
+        assert j.get("link_verified") is True
+        assert j.get("link_status") == 200
     assert len(live_jobs) > 0
 
     print("\n[3] Testing Semantic Job Matching Engine (Gemini on Vertex AI)...")
@@ -221,6 +228,64 @@ def run_integration_test():
     assert res_profile.status_code == 200
     assert res_profile.json()["user"]["preferred_title"] == "Lead Cloud Architect"
     print(f"    [+] POST /api/auth/profile: Successfully updated target role to 'Lead Cloud Architect'")
+
+    # 7e. Cohesive Logged-In Applications & Guest Claiming Verification
+    # Submit an unauthenticated guest application first, then claim + submit while logged in with a DIFFERENT resume email
+    guest_apply = client.post(
+        "/api/apply-single",
+        json={
+            "job": live_jobs[0],
+            "applicant_name": "Guest Tester",
+            "applicant_email": "guest.only@otherdomain.org",
+            "user_skills": ["Python", "Docker"],
+            "experience": "Guest session run",
+            "match_score": 92
+        }
+    )
+    assert guest_apply.status_code == 200
+    guest_sub_id = guest_apply.json()["submission_id"]
+
+    # Claim that guest application into the logged-in user's account
+    res_claim = client.post(
+        f"/api/auth/claim-applications?token={session_token}",
+        json={"submission_ids": [guest_sub_id]}
+    )
+    assert res_claim.status_code == 200
+    assert res_claim.json()["claimed_count"] >= 1
+
+    # Also apply while logged in using a DIFFERENT resume email than the account email
+    authed_apply = client.post(
+        "/api/apply-single",
+        json={
+            "job": live_jobs[0],
+            "applicant_name": "Alex Morgan",
+            "applicant_email": "alex.school.cv@university.edu",
+            "user_skills": ["Python", "React"],
+            "experience": "Authenticated apply with distinct resume email",
+            "match_score": 95,
+            "token": session_token
+        }
+    )
+    assert authed_apply.status_code == 200
+    authed_sub_id = authed_apply.json()["submission_id"]
+
+    # Verify BOTH the claimed guest app and the logged-in app appear in /api/applications?token=... and /api/records?token=...
+    res_my_apps = client.get(f"/api/applications?token={session_token}")
+    assert res_my_apps.status_code == 200
+    my_sub_ids = {a.get("submission_id") for a in res_my_apps.json().get("applications", [])}
+    assert guest_sub_id in my_sub_ids
+    assert authed_sub_id in my_sub_ids
+
+    res_my_records = client.get(f"/api/records?token={session_token}")
+    assert res_my_records.status_code == 200
+    my_rec_ids = {r.get("submission_id") for r in res_my_records.json()}
+    assert authed_sub_id in my_rec_ids
+
+    # Verify logged-out /api/applications does NOT expose the authenticated user's owned applications
+    res_logged_out_apps = client.get("/api/applications")
+    logged_out_ids = {a.get("submission_id") for a in res_logged_out_apps.json().get("applications", [])}
+    assert authed_sub_id not in logged_out_ids
+    print("    [+] Verified cohesive logged-in applications, guest claiming, distinct resume email scoping, and Audit Ledger isolation")
 
     print("\n[8] Testing Real Confirmation Email Dispatch & Resend Endpoints...")
     # 8a. Email Status
