@@ -67,7 +67,9 @@
 ```
 .
 ├── app.py                      # FastAPI web application with Apple-aesthetic UI
-├── auth.py                     # User authentication, SQLite storage & secure session manager
+├── auth.py                     # User authentication & session manager (Supabase / SQLite fallback)
+├── supabase_store.py           # Supabase PostgREST persistence for users, sessions, applications & cover letters
+├── supabase_schema.sql         # PostgreSQL table definitions & indexes for Supabase SQL Editor
 ├── email_service.py            # Real confirmation email dispatch via SMTP & HTML receipt engine
 ├── main.py                     # CLI Interactive Coordinator workflow
 ├── job_search_agent.py         # Live web search agent grounded via Google Search
@@ -118,6 +120,15 @@ Place your Google Cloud service account key in the project root as `service_acco
 cp service_account.example.json service_account.json
 # Edit service_account.json with your actual GCP credentials
 ```
+
+### 4. Configure Supabase Persistence (Recommended for Vercel / Production)
+1. Create a free project on [Supabase](https://supabase.com/).
+2. Open **SQL Editor** in your Supabase Dashboard and run the contents of [`supabase_schema.sql`](supabase_schema.sql) to create `jobpilot_users`, `jobpilot_sessions`, and `jobpilot_applications` (which stores both submitted applications and full generated cover letters).
+3. Copy your **Project URL** and **Service Role Key** from **Project Settings -> API** into `.env` locally (see `.env.example`) and into **Vercel -> Project Settings -> Environment Variables**:
+   - `SUPABASE_URL`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+
+*(When Supabase variables are not set, JobPilot AI automatically falls back to local SQLite and JSON storage.)*
 
 ---
 

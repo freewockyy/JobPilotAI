@@ -20,6 +20,7 @@ from google.oauth2 import service_account
 from google import genai
 from google.adk.tools import FunctionTool
 from email_service import send_application_confirmation_email
+import supabase_store
 
 
 DEFAULT_PROJECT_ID = "sustained-node-511621-s7"
@@ -278,7 +279,7 @@ def auto_apply_job(
     receipt_data["email_dispatch"] = email_dispatch
     receipt_path.write_text(json.dumps(receipt_data, indent=2), encoding="utf-8")
 
-    # 6. Append to application records database
+    # 6. Append to local application records database & persist to Supabase if configured
     records_path = output_dir / "application_records.json"
     try:
         records = json.loads(records_path.read_text(encoding="utf-8")) if records_path.exists() else []
@@ -289,6 +290,12 @@ def auto_apply_job(
 
     records.append(submission_record)
     records_path.write_text(json.dumps(records, indent=2), encoding="utf-8")
+
+    if supabase_store.is_supabase_configured():
+        try:
+            supabase_store.save_application(submission_record, cover_letter, receipt_data)
+        except Exception as exc:
+            print(f"[!] Supabase save_application notice: {exc}")
 
     return {
         "status": "SUCCESS",

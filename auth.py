@@ -14,6 +14,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional, Dict, Any
 
+import supabase_store
+
 
 DEFAULT_DB_PATH = Path("jobpilot_applications") / "users.db"
 SESSION_DURATION_DAYS = 30
@@ -111,9 +113,39 @@ def create_user(
     if len(password) < 6:
         raise ValueError("Password must be at least 6 characters long.")
 
-    init_auth_db()
     pwd_hash, salt = hash_password(password)
     now_str = datetime.now().isoformat(timespec="seconds")
+    title_clean = preferred_title.strip() or "Software Engineer"
+    loc_clean = preferred_location.strip() or "Baltimore, MD"
+    skills_clean = skills.strip()
+    exp_clean = experience.strip()
+
+    if supabase_store.is_supabase_configured():
+        created = supabase_store.create_user({
+            "name": name_clean,
+            "email": email_clean,
+            "password_hash": pwd_hash,
+            "salt": salt,
+            "created_at": now_str,
+            "preferred_title": title_clean,
+            "preferred_location": loc_clean,
+            "minimum_salary": int(minimum_salary),
+            "skills": skills_clean,
+            "experience": exp_clean,
+        })
+        return {
+            "id": created.get("id"),
+            "name": created.get("name", name_clean),
+            "email": created.get("email", email_clean),
+            "preferred_title": created.get("preferred_title", title_clean),
+            "preferred_location": created.get("preferred_location", loc_clean),
+            "minimum_salary": created.get("minimum_salary", minimum_salary),
+            "skills": created.get("skills", skills_clean),
+            "experience": created.get("experience", exp_clean),
+            "created_at": created.get("created_at", now_str),
+        }
+
+    init_auth_db()
 
     conn = get_connection()
     try:
@@ -159,8 +191,27 @@ def create_user(
 
 def authenticate_user(email: str, password: str) -> Optional[Dict[str, Any]]:
     """Authenticate user credentials and return user profile dict if valid, else None."""
-    init_auth_db()
     email_clean = email.strip().lower()
+
+    if supabase_store.is_supabase_configured():
+        row = supabase_store.get_user_by_email(email_clean)
+        if not row:
+            return None
+        if not verify_password(password, row["salt"], row["password_hash"]):
+            return None
+        return {
+            "id": row["id"],
+            "name": row["name"],
+            "email": row["email"],
+            "preferred_title": row.get("preferred_title"),
+            "preferred_location": row.get("preferred_location"),
+            "minimum_salary": row.get("minimum_salary"),
+            "skills": row.get("skills"),
+            "experience": row.get("experience"),
+            "created_at": row.get("created_at"),
+        }
+
+    init_auth_db()
 
     conn = get_connection()
     try:
@@ -197,11 +248,15 @@ def authenticate_user(email: str, password: str) -> Optional[Dict[str, Any]]:
 
 def create_session(user_id: int) -> str:
     """Generate a persistent session token for the user."""
-    init_auth_db()
     token = secrets.token_hex(32)
     now = datetime.now()
     expires_at = (now + timedelta(days=SESSION_DURATION_DAYS)).isoformat(timespec="seconds")
     now_str = now.isoformat(timespec="seconds")
+
+    if supabase_store.is_supabase_configured():
+        return supabase_store.create_session(token, user_id, now_str, expires_at)
+
+    init_auth_db()
 
     conn = get_connection()
     try:
@@ -220,8 +275,12 @@ def get_user_by_session(token: str) -> Optional[Dict[str, Any]]:
     if not token or not token.strip():
         return None
 
-    init_auth_db()
     now_str = datetime.now().isoformat(timespec="seconds")
+
+    if supabase_store.is_supabase_configured():
+        return supabase_store.get_user_by_session(token, now_str)
+
+    init_auth_db()
 
     conn = get_connection()
     try:
@@ -259,6 +318,9 @@ def delete_session(token: str):
     """Delete session token to log out."""
     if not token:
         return
+    if supabase_store.is_supabase_configured():
+        supabase_store.delete_session(token)
+        return
     init_auth_db()
     conn = get_connection()
     try:
@@ -270,7 +332,6 @@ def delete_session(token: str):
 
 def update_user_profile(user_id: int, updates: Dict[str, Any]) -> bool:
     """Update profile preferences for an existing user."""
-    init_auth_db()
     allowed_fields = [
         "name", "preferred_title", "preferred_location",
         "minimum_salary", "skills", "experience"
@@ -278,6 +339,11 @@ def update_user_profile(user_id: int, updates: Dict[str, Any]) -> bool:
     fields_to_update = {k: v for k, v in updates.items() if k in allowed_fields}
     if not fields_to_update:
         return False
+
+    if supabase_store.is_supabase_configured():
+        return supabase_store.update_user_profile(user_id, fields_to_update)
+
+    init_auth_db()
 
     set_clauses = [f"{k} = ?" for k in fields_to_update.keys()]
     values = list(fields_to_update.values()) + [user_id]
@@ -294,5 +360,6 @@ def update_user_profile(user_id: int, updates: Dict[str, Any]) -> bool:
         conn.close()
 
 
-# Initialize database upon import
-init_auth_db()
+# Initialize local SQLite database upon import when Supabase is not configured
+if not supabase_store.is_supabase_configured():
+    init_auth_db()

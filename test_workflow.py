@@ -15,11 +15,14 @@ import os
 import io
 import json
 import sys
+from unittest.mock import patch, MagicMock
 from main import build_adk_coordinator_agent
 from job_search_agent import JobSearchAgent, verify_job_url
 from job_match_agent import JobMatchAgent
 from application_agent import ApplicationAgent
 from resume_parser import parse_resume_content
+import auth
+import supabase_store
 from starlette.testclient import TestClient
 from app import app
 
@@ -322,6 +325,111 @@ def run_integration_test():
     res_logout = client.post(f"/api/auth/logout?token={session_token}")
     assert res_logout.status_code == 200
     print(f"    [+] POST /api/auth/logout: Session token invalidated successfully")
+
+    print("\n[9] Testing Supabase Persistent Storage Layer (Mocked PostgREST Flow)...")
+    # Verify fallback when env vars are unset
+    assert supabase_store.is_supabase_configured() is False
+
+    mock_db = {"users": [], "sessions": [], "apps": []}
+
+    def fake_supabase_request(method, url, headers=None, params=None, json=None, timeout=8.0):
+        resp = MagicMock()
+        table = url.rstrip("/").split("/")[-1]
+        params = params or {}
+        if table == "jobpilot_users":
+            if method == "POST":
+                for u in mock_db["users"]:
+                    if u["email"].lower() == json["email"].lower():
+                        resp.status_code = 409
+                        resp.text = "23505 duplicate key"
+                        return resp
+                row = {"id": len(mock_db["users"]) + 1, **json}
+                mock_db["users"].append(row)
+                resp.status_code = 201
+                resp.json.return_value = [row]
+                return resp
+            if method == "GET":
+                if "email" in params:
+                    target = params["email"].replace("eq.", "").lower()
+                    rows = [u for u in mock_db["users"] if u["email"].lower() == target]
+                elif "id" in params:
+                    target_id = int(params["id"].replace("eq.", ""))
+                    rows = [u for u in mock_db["users"] if u["id"] == target_id]
+                else:
+                    rows = mock_db["users"]
+                resp.status_code = 200
+                resp.json.return_value = rows
+                return resp
+        elif table == "jobpilot_sessions":
+            if method == "POST":
+                mock_db["sessions"].append(json)
+                resp.status_code = 201
+                resp.json.return_value = [json]
+                return resp
+            if method == "GET":
+                tok = params.get("token", "").replace("eq.", "")
+                rows = [s for s in mock_db["sessions"] if s["token"] == tok]
+                resp.status_code = 200
+                resp.json.return_value = rows
+                return resp
+            if method == "DELETE":
+                tok = params.get("token", "").replace("eq.", "")
+                mock_db["sessions"] = [s for s in mock_db["sessions"] if s["token"] != tok]
+                resp.status_code = 204
+                return resp
+        elif table == "jobpilot_applications":
+            if method == "POST":
+                row = {"id": len(mock_db["apps"]) + 1, **json}
+                mock_db["apps"].append(row)
+                resp.status_code = 201
+                resp.json.return_value = [row]
+                return resp
+            if method == "GET":
+                if "submission_id" in params:
+                    sid = params["submission_id"].replace("eq.", "")
+                    rows = [a for a in mock_db["apps"] if a["submission_id"] == sid]
+                else:
+                    rows = list(reversed(mock_db["apps"]))
+                resp.status_code = 200
+                resp.json.return_value = rows
+                return resp
+        resp.status_code = 200
+        resp.json.return_value = []
+        return resp
+
+    with patch.dict(os.environ, {"SUPABASE_URL": "https://demo.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "sb_secret_test"}), \
+         patch("supabase_store.requests.request", side_effect=fake_supabase_request):
+        assert supabase_store.is_supabase_configured() is True
+        sb_user = auth.create_user("Supabase User", "sb.user@example.com", "strongpass99")
+        assert sb_user["email"] == "sb.user@example.com"
+        assert auth.authenticate_user("sb.user@example.com", "strongpass99") is not None
+        sb_tok = auth.create_session(sb_user["id"])
+        assert auth.get_user_by_session(sb_tok)["email"] == "sb.user@example.com"
+
+        supabase_store.save_application(
+            {
+                "submission_id": "APP-SB-001",
+                "user_id": sb_user["id"],
+                "account_email": sb_user["email"],
+                "applicant_name": "Supabase User",
+                "applicant_email": sb_user["email"],
+                "job_title": "Cloud Engineer",
+                "company": "Acme Cloud",
+                "location": "Remote",
+                "salary": 120000,
+                "skills": ["Python", "SQL"],
+                "match_score": 94,
+                "created_at": "2026-12-01T20:15:00",
+            },
+            cover_letter_text="Dear Hiring Manager,\n\nPersistent cover letter stored in Supabase.",
+            receipt_data={"confirmation_code": "APP-SB-001"},
+        )
+        sb_apps = supabase_store.list_applications(user=sb_user)
+        assert len(sb_apps) == 1
+        assert sb_apps[0]["submission_id"] == "APP-SB-001"
+        assert "Persistent cover letter stored in Supabase" in sb_apps[0]["cover_letter_text"]
+        auth.delete_session(sb_tok)
+    print("    [+] Verified Supabase user registration, login, session persistence, and application + cover letter storage")
 
     print("\n" + "=" * 65)
     print("[PASS] ALL JOBPILOT AI TESTS PASSED WITH 100% SUCCESS!")

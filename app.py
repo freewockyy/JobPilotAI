@@ -24,6 +24,7 @@ from application_agent import ApplicationAgent
 from resume_parser import parse_resume_content
 import auth
 import email_service
+import supabase_store
 from email_service import send_application_confirmation_email, send_test_email
 
 
@@ -2662,6 +2663,12 @@ def _record_belongs_to_user(rec: Dict[str, Any], user: Dict[str, Any]) -> bool:
 
 def _claim_applications_for_user(user: Dict[str, Any], submission_ids: Optional[List[str]] = None) -> int:
     """Associate unowned guest/legacy applications (matching IDs or user email) with the signed-in user."""
+    if supabase_store.is_supabase_configured():
+        try:
+            return supabase_store.claim_applications(user, submission_ids)
+        except Exception as exc:
+            print(f"[!] Supabase claim_applications notice: {exc}")
+
     records_path = get_output_folder() / "application_records.json"
     if not records_path.exists():
         return 0
@@ -2823,6 +2830,20 @@ def get_applications(
 ):
     """Retrieve submitted applications paired with cover letters, scoped cohesively to the logged-in user or guest session."""
     user = _resolve_session_user(token, authorization)
+    if supabase_store.is_supabase_configured():
+        try:
+            applications = supabase_store.list_applications(user=user, email=email)
+            return {
+                "status": "success",
+                "applications": applications,
+                "count": len(applications),
+                "storage": "supabase",
+                "viewer_scope": "authenticated" if user else "guest",
+                "viewer_email": user["email"] if user else None,
+            }
+        except Exception as e:
+            return {"status": "error", "message": str(e), "applications": [], "count": 0}
+
     records_path = get_output_folder() / "application_records.json"
     if not records_path.exists():
         return {
@@ -2865,17 +2886,34 @@ def get_applications(
 @app.post("/api/applications/{submission_id}/resend-email")
 def resend_application_email(submission_id: str):
     """Trigger redelivery of confirmation email receipt for an existing submission."""
-    records_path = get_output_folder() / "application_records.json"
-    if not records_path.exists():
-        raise HTTPException(status_code=404, detail="No application records found.")
-    try:
-        data = json.loads(records_path.read_text(encoding="utf-8"))
-        matching = [r for r in data if r.get("submission_id") == submission_id]
-        if not matching:
-            raise HTTPException(status_code=404, detail=f"Application {submission_id} not found.")
-        rec = matching[-1]
-        cl_text = _resolve_cover_letter_text(rec.get("cover_letter_file"))
+    rec = None
+    cl_text = ""
 
+    if supabase_store.is_supabase_configured():
+        try:
+            rec = supabase_store.get_application_by_submission_id(submission_id)
+            if rec:
+                cl_text = rec.get("cover_letter_text") or _resolve_cover_letter_text(rec.get("cover_letter_file"))
+        except Exception as exc:
+            print(f"[!] Supabase resend lookup notice: {exc}")
+
+    if rec is None:
+        records_path = get_output_folder() / "application_records.json"
+        if not records_path.exists():
+            raise HTTPException(status_code=404, detail="No application records found.")
+        try:
+            data = json.loads(records_path.read_text(encoding="utf-8"))
+            matching = [r for r in data if r.get("submission_id") == submission_id]
+            if not matching:
+                raise HTTPException(status_code=404, detail=f"Application {submission_id} not found.")
+            rec = matching[-1]
+            cl_text = _resolve_cover_letter_text(rec.get("cover_letter_file"))
+        except HTTPException:
+            raise
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=str(e))
+
+    try:
         email_res = send_application_confirmation_email({
             **rec,
             "cover_letter": cl_text
@@ -2893,7 +2931,17 @@ def get_application_email_html(submission_id: str):
     if html_path.exists():
         return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
 
-    # Fall back to rebuilding dynamically from application record
+    if supabase_store.is_supabase_configured():
+        try:
+            rec = supabase_store.get_application_by_submission_id(submission_id)
+            if rec:
+                cl_text = rec.get("cover_letter_text") or _resolve_cover_letter_text(rec.get("cover_letter_file"))
+                _, html_body = email_service.build_confirmation_email_content({**rec, "cover_letter": cl_text})
+                return HTMLResponse(content=html_body)
+        except Exception:
+            pass
+
+    # Fall back to rebuilding dynamically from local application record
     records_path = get_output_folder() / "application_records.json"
     if records_path.exists():
         try:
@@ -3045,6 +3093,12 @@ def get_records(
 ):
     """Retrieve application audit records scoped cohesively to the active user or guest session."""
     user = _resolve_session_user(token, authorization)
+    if supabase_store.is_supabase_configured():
+        try:
+            return supabase_store.list_applications(user=user)
+        except Exception:
+            return []
+
     records_path = get_output_folder() / "application_records.json"
     if not records_path.exists():
         return []
