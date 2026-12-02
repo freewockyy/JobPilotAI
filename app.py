@@ -165,24 +165,73 @@ HTML_CONTENT = """<!DOCTYPE html>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #fbfbfd;
-      --surface: #ffffff;
-      --surface-subtle: #f5f5f7;
-      --surface-subtle-hover: #ebebee;
+      --bg: #f5f5f7;
+      --bg-gradient: radial-gradient(1100px 620px at 12% -8%, rgba(0, 113, 227, 0.08), transparent 62%),
+                     radial-gradient(900px 540px at 88% 4%, rgba(130, 140, 160, 0.12), transparent 60%);
+      --surface: rgba(255, 255, 255, 0.74);
+      --surface-solid: #ffffff;
+      --surface-subtle: rgba(242, 242, 247, 0.78);
+      --surface-subtle-hover: rgba(232, 232, 237, 0.92);
+      --nav-bg: rgba(255, 255, 255, 0.72);
+      --pill-active-bg: rgba(255, 255, 255, 0.95);
       --border: rgba(0, 0, 0, 0.08);
+      --border-strong: rgba(0, 0, 0, 0.14);
       --border-focus: #0071e3;
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
       --text-primary: #1d1d1f;
-      --text-secondary: #86868b;
-      --text-tertiary: #a1a1a6;
+      --text-secondary: #6e6e73;
+      --text-tertiary: #8e8e93;
+      --doc-text: #2c2c2e;
       --accent: #0071e3;
       --accent-hover: #0077ed;
-      --accent-soft: rgba(0, 113, 227, 0.08);
+      --accent-soft: rgba(0, 113, 227, 0.10);
       --success: #34c759;
       --success-bg: rgba(52, 199, 89, 0.12);
+      --success-text: #1e7e34;
       --warning: #ff9f0a;
-      --warning-bg: rgba(255, 159, 10, 0.12);
-      --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
-      --card-shadow-hover: 0 12px 32px rgba(0, 0, 0, 0.06);
+      --warning-bg: rgba(255, 159, 10, 0.13);
+      --warning-text: #b25e00;
+      --danger-bg: rgba(255, 59, 48, 0.11);
+      --danger-text: #c62828;
+      --card-shadow: 0 8px 28px rgba(0, 0, 0, 0.045);
+      --card-shadow-hover: 0 14px 36px rgba(0, 0, 0, 0.08);
+      --input-bg: rgba(255, 255, 255, 0.85);
+      --thumb-bg: #ffffff;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b0b0e;
+      --bg-gradient: radial-gradient(1000px 580px at 14% -6%, rgba(10, 132, 255, 0.13), transparent 60%),
+                     radial-gradient(880px 520px at 88% 8%, rgba(160, 168, 185, 0.09), transparent 58%);
+      --surface: rgba(28, 28, 32, 0.68);
+      --surface-solid: #1c1c20;
+      --surface-subtle: rgba(44, 44, 50, 0.72);
+      --surface-subtle-hover: rgba(58, 58, 66, 0.88);
+      --nav-bg: rgba(20, 20, 24, 0.72);
+      --pill-active-bg: rgba(255, 255, 255, 0.14);
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.22);
+      --border-focus: #0a84ff;
+      --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      --text-primary: #f5f5f7;
+      --text-secondary: #a1a1a6;
+      --text-tertiary: #6e6e73;
+      --doc-text: #e5e5ea;
+      --accent: #0a84ff;
+      --accent-hover: #2d96ff;
+      --accent-soft: rgba(10, 132, 255, 0.18);
+      --success: #30d158;
+      --success-bg: rgba(48, 209, 88, 0.16);
+      --success-text: #4ade80;
+      --warning: #ff9f0a;
+      --warning-bg: rgba(255, 159, 10, 0.16);
+      --warning-text: #ffb340;
+      --danger-bg: rgba(255, 69, 58, 0.16);
+      --danger-text: #ff6961;
+      --card-shadow: 0 10px 32px rgba(0, 0, 0, 0.35);
+      --card-shadow-hover: 0 18px 44px rgba(0, 0, 0, 0.48);
+      --input-bg: rgba(38, 38, 44, 0.78);
+      --thumb-bg: #f5f5f7;
     }
 
     * {
@@ -194,24 +243,29 @@ HTML_CONTENT = """<!DOCTYPE html>
     body {
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
       background-color: var(--bg);
+      background-image: var(--bg-gradient);
+      background-attachment: fixed;
       color: var(--text-primary);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.2s ease;
     }
 
-    /* Apple-style Frosted Nav */
+    /* Apple-style Frosted Glass Nav */
     nav {
       position: sticky;
       top: 0;
       z-index: 100;
-      background: rgba(255, 255, 255, 0.85);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      background: var(--nav-bg);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
       border-bottom: 1px solid var(--border);
+      box-shadow: var(--glass-highlight);
       padding: 0.85rem 2rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      transition: background-color 0.25s ease, border-color 0.2s ease;
     }
 
     .brand {
@@ -229,7 +283,7 @@ HTML_CONTENT = """<!DOCTYPE html>
       width: 28px;
       height: 28px;
       background: var(--text-primary);
-      color: #fff;
+      color: var(--bg);
       border-radius: 7px;
       display: flex;
       align-items: center;
@@ -241,10 +295,13 @@ HTML_CONTENT = """<!DOCTYPE html>
     .nav-tabs {
       display: flex;
       background: var(--surface-subtle);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       border-radius: 12px;
       padding: 3px;
       gap: 3px;
       border: 1px solid var(--border);
+      box-shadow: var(--glass-highlight);
     }
 
     .tab-btn {
@@ -268,10 +325,10 @@ HTML_CONTENT = """<!DOCTYPE html>
     }
 
     .tab-btn.active {
-      background: #ffffff;
+      background: var(--pill-active-bg);
       color: var(--text-primary);
       font-weight: 600;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     }
 
     .tab-badge {
@@ -285,7 +342,7 @@ HTML_CONTENT = """<!DOCTYPE html>
 
     .tab-badge.green {
       background: var(--success-bg);
-      color: #248a3d;
+      color: var(--success-text);
     }
 
     .tag-pill {
@@ -293,9 +350,35 @@ HTML_CONTENT = """<!DOCTYPE html>
       font-weight: 500;
       padding: 0.2rem 0.6rem;
       background: var(--surface-subtle);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border-radius: 12px;
       color: var(--text-secondary);
       border: 1px solid var(--border);
+    }
+
+    .theme-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: var(--surface-subtle);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      box-shadow: var(--glass-highlight);
+      color: var(--text-primary);
+      padding: 0.38rem 0.75rem;
+      border-radius: 980px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .theme-toggle-btn:hover {
+      background: var(--surface-subtle-hover);
+      border-color: var(--border-strong);
     }
 
     .nav-actions {
@@ -369,14 +452,16 @@ HTML_CONTENT = """<!DOCTYPE html>
       }
     }
 
-    /* Card Styling */
+    /* Frosted Glass Card Styling */
     .card {
       background: var(--surface);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
       border: 1px solid var(--border);
       border-radius: 20px;
       padding: 1.75rem;
-      box-shadow: var(--card-shadow);
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      box-shadow: var(--glass-highlight), var(--card-shadow);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.25s ease;
     }
 
     .card-title {
@@ -391,11 +476,13 @@ HTML_CONTENT = """<!DOCTYPE html>
 
     /* Resume Upload Dropzone */
     .upload-zone {
-      border: 2px dashed rgba(0, 0, 0, 0.12);
+      border: 1.5px dashed var(--border-strong);
       border-radius: 16px;
       padding: 1.25rem 1rem;
       text-align: center;
       background: var(--surface-subtle);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       cursor: pointer;
       transition: all 0.2s ease;
       margin-bottom: 1.25rem;
@@ -404,7 +491,7 @@ HTML_CONTENT = """<!DOCTYPE html>
 
     .upload-zone:hover, .upload-zone.dragover {
       border-color: var(--accent);
-      background: rgba(0, 113, 227, 0.03);
+      background: var(--accent-soft);
     }
 
     .upload-icon {
@@ -415,7 +502,7 @@ HTML_CONTENT = """<!DOCTYPE html>
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(0, 113, 227, 0.08);
+      background: var(--accent-soft);
       border-radius: 50%;
     }
 
@@ -452,8 +539,8 @@ HTML_CONTENT = """<!DOCTYPE html>
     .upload-status.success {
       display: block;
       background: var(--success-bg);
-      color: #248a3d;
-      border: 1px solid rgba(52, 199, 89, 0.2);
+      color: var(--success-text);
+      border: 1px solid rgba(52, 199, 89, 0.25);
     }
 
     /* Form Inputs */
@@ -478,9 +565,9 @@ HTML_CONTENT = """<!DOCTYPE html>
       border-radius: 12px;
       font-size: 0.92rem;
       color: var(--text-primary);
-      background: var(--surface);
+      background: var(--input-bg);
       outline: none;
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.2s ease;
       font-family: inherit;
     }
 
@@ -539,9 +626,9 @@ HTML_CONTENT = """<!DOCTYPE html>
       width: 20px;
       height: 20px;
       border-radius: 50%;
-      background: #ffffff;
-      border: 1px solid rgba(0, 0, 0, 0.15);
-      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      background: var(--thumb-bg);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
       cursor: pointer;
       transition: transform 0.1s ease;
     }
@@ -601,16 +688,18 @@ HTML_CONTENT = """<!DOCTYPE html>
     /* Job Card */
     .job-card {
       background: var(--surface);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
       border: 1px solid var(--border);
       border-radius: 18px;
       padding: 1.5rem;
       margin-bottom: 1.25rem;
-      box-shadow: var(--card-shadow);
-      transition: box-shadow 0.2s ease, transform 0.2s ease;
+      box-shadow: var(--glass-highlight), var(--card-shadow);
+      transition: box-shadow 0.2s ease, transform 0.2s ease, background-color 0.25s ease;
     }
 
     .job-card:hover {
-      box-shadow: var(--card-shadow-hover);
+      box-shadow: var(--glass-highlight), var(--card-shadow-hover);
       transform: translateY(-2px);
     }
 
@@ -655,8 +744,8 @@ HTML_CONTENT = """<!DOCTYPE html>
 
     .badge-auto {
       background: var(--success-bg);
-      color: #248a3d;
-      border: 1px solid rgba(52, 199, 89, 0.2);
+      color: var(--success-text);
+      border: 1px solid rgba(52, 199, 89, 0.25);
     }
 
     .badge-review {
@@ -741,13 +830,13 @@ HTML_CONTENT = """<!DOCTYPE html>
     }
 
     .btn-secondary:hover {
-      background: #e8e8ed;
-      border-color: rgba(0, 0, 0, 0.15);
+      background: var(--surface-subtle-hover);
+      border-color: var(--border-strong);
     }
 
     .btn-receipt {
       background: var(--success-bg);
-      color: #248a3d;
+      color: var(--success-text);
       border-color: rgba(52, 199, 89, 0.3);
       font-weight: 600;
     }
@@ -781,22 +870,25 @@ HTML_CONTENT = """<!DOCTYPE html>
 
     .app-item-card {
       background: var(--surface);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
       border: 1px solid var(--border);
       border-radius: 14px;
       padding: 1rem 1.15rem;
       cursor: pointer;
+      box-shadow: var(--glass-highlight);
       transition: all 0.15s ease;
     }
 
     .app-item-card:hover {
       background: var(--surface-subtle);
-      border-color: rgba(0, 0, 0, 0.15);
+      border-color: var(--border-strong);
     }
 
     .app-item-card.selected {
       border-color: var(--accent);
-      box-shadow: 0 0 0 2px var(--accent-soft);
-      background: #ffffff;
+      box-shadow: 0 0 0 2px var(--accent-soft), var(--glass-highlight);
+      background: var(--surface-solid);
     }
 
     .app-item-title {
@@ -823,10 +915,12 @@ HTML_CONTENT = """<!DOCTYPE html>
     /* Paper Cover Letter Document */
     .document-card {
       background: var(--surface);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
       border: 1px solid var(--border);
       border-radius: 20px;
       padding: 2.25rem 2.5rem;
-      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.04);
+      box-shadow: var(--glass-highlight), var(--card-shadow);
       min-height: 600px;
       position: sticky;
       top: 85px;
@@ -864,7 +958,7 @@ HTML_CONTENT = """<!DOCTYPE html>
       white-space: pre-wrap;
       font-family: inherit;
       line-height: 1.7;
-      color: #2c2c2e;
+      color: var(--doc-text);
       font-size: 0.95rem;
     }
 
@@ -904,14 +998,15 @@ HTML_CONTENT = """<!DOCTYPE html>
     }
 
     .modal-sheet {
-      background: var(--surface);
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
       border-radius: 20px;
       width: 100%;
       max-width: 650px;
       max-height: 85vh;
       overflow-y: auto;
       padding: 2rem;
-      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.2);
+      box-shadow: var(--glass-highlight), 0 24px 54px rgba(0, 0, 0, 0.32);
       transform: scale(0.96);
       transition: transform 0.2s ease;
     }
@@ -1003,8 +1098,8 @@ HTML_CONTENT = """<!DOCTYPE html>
     }
 
     .user-pill:hover {
-      background: #e8e8ed;
-      border-color: rgba(0, 0, 0, 0.15);
+      background: var(--surface-subtle-hover);
+      border-color: var(--border-strong);
     }
 
     .user-avatar {
@@ -1046,16 +1141,16 @@ HTML_CONTENT = """<!DOCTYPE html>
     }
 
     .auth-tab-btn.active {
-      background: #ffffff;
+      background: var(--pill-active-bg);
       color: var(--text-primary);
       font-weight: 600;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
     }
 
     .auth-banner-error {
-      background: #ffebee;
+      background: var(--danger-bg);
       border: 1px solid rgba(255, 59, 48, 0.25);
-      color: #c62828;
+      color: var(--danger-text);
       padding: 0.65rem 0.85rem;
       border-radius: 10px;
       font-size: 0.82rem;
@@ -1066,7 +1161,7 @@ HTML_CONTENT = """<!DOCTYPE html>
     .auth-banner-success {
       background: var(--success-bg);
       border: 1px solid rgba(52, 199, 89, 0.25);
-      color: #248a3d;
+      color: var(--success-text);
       padding: 0.65rem 0.85rem;
       border-radius: 10px;
       font-size: 0.82rem;
@@ -1090,7 +1185,7 @@ HTML_CONTENT = """<!DOCTYPE html>
     }
 
     .quick-demo-btn:hover {
-      background: rgba(0, 113, 227, 0.05);
+      background: var(--accent-soft);
       border-color: var(--accent);
     }
 
@@ -1107,24 +1202,34 @@ HTML_CONTENT = """<!DOCTYPE html>
 
     .email-badge.sent {
       background: var(--success-bg);
-      color: #248a3d;
+      color: var(--success-text);
       border: 1px solid rgba(52, 199, 89, 0.25);
     }
 
     .email-badge.archived {
       background: var(--warning-bg);
-      color: #b25e00;
+      color: var(--warning-text);
       border: 1px solid rgba(255, 159, 10, 0.25);
     }
 
     .email-badge.failed {
-      background: #ffebee;
-      color: #c62828;
+      background: var(--danger-bg);
+      color: var(--danger-text);
       border: 1px solid rgba(255, 59, 48, 0.25);
     }
   </style>
 </head>
 <body>
+  <script>
+    (function() {
+      try {
+        var saved = localStorage.getItem('jobpilot_theme');
+        if (saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
 
   <!-- Apple Navigation -->
   <nav>
@@ -1157,7 +1262,11 @@ HTML_CONTENT = """<!DOCTYPE html>
     </div>
 
     <div class="nav-actions">
-      <span id="applied-count-pill" class="tag-pill" style="display:none; color:#248a3d; background:rgba(52,199,89,0.12)">0 Auto-Applied</span>
+      <span id="applied-count-pill" class="tag-pill" style="display:none; color:var(--success-text); background:var(--success-bg)">0 Auto-Applied</span>
+      <button id="themeToggleBtn" class="theme-toggle-btn" onclick="toggleTheme()" title="Toggle Light / Dark Appearance">
+        <span id="themeToggleIcon">🌙</span>
+        <span id="themeToggleLabel">Dark</span>
+      </button>
       <a class="nav-link" onclick="openEmailConfigModal()" title="Configure SMTP Email Delivery">✉ Email Setup</a>
       <a class="nav-link" onclick="openRecordsModal()">Audit Ledger</a>
 
@@ -1564,8 +1673,32 @@ HTML_CONTENT = """<!DOCTYPE html>
       localStorage.removeItem('jobpilot_guest_submissions');
     }
 
+    // Theme Toggle (Optional Dark Mode)
+    function syncThemeButton() {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const iconEl = document.getElementById('themeToggleIcon');
+      const labelEl = document.getElementById('themeToggleLabel');
+      if (iconEl) iconEl.innerText = isDark ? '☀️' : '🌙';
+      if (labelEl) labelEl.innerText = isDark ? 'Light' : 'Dark';
+    }
+
+    function toggleTheme() {
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const next = isDark ? 'light' : 'dark';
+      if (next === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+      try {
+        localStorage.setItem('jobpilot_theme', next);
+      } catch (e) {}
+      syncThemeButton();
+    }
+
     // Initial setup
     window.addEventListener('DOMContentLoaded', async () => {
+      syncThemeButton();
       renderSkillChips(document.getElementById('user_skills').value);
       setupDragDrop();
       await checkAuth();
@@ -1838,7 +1971,7 @@ HTML_CONTENT = """<!DOCTYPE html>
 
         if (data.is_configured) {
           box.innerHTML = `
-            <div style="background:var(--success-bg); border:1px solid rgba(52,199,89,0.3); color:#248a3d; padding:0.75rem 1rem; border-radius:12px; font-size:0.85rem;">
+            <div style="background:var(--success-bg); border:1px solid rgba(52,199,89,0.3); color:var(--success-text); padding:0.75rem 1rem; border-radius:12px; font-size:0.85rem;">
               <strong>&#10003; Live SMTP Active:</strong> Ready to dispatch real emails via <strong>${escapeHtml(data.host)}:${data.port}</strong> (Sender: ${escapeHtml(data.sender)}).
             </div>
           `;
@@ -1847,7 +1980,7 @@ HTML_CONTENT = """<!DOCTYPE html>
           document.getElementById('smtpFromName').value = data.from_name || 'JobPilot AI';
         } else {
           box.innerHTML = `
-            <div style="background:var(--warning-bg); border:1px solid rgba(255,159,10,0.3); color:#b25e00; padding:0.75rem 1rem; border-radius:12px; font-size:0.85rem;">
+            <div style="background:var(--warning-bg); border:1px solid rgba(255,159,10,0.3); color:var(--warning-text); padding:0.75rem 1rem; border-radius:12px; font-size:0.85rem;">
               <strong>&#9888; Local Archive Fallback Active:</strong> Confirmation emails are currently saved to disk in <code>jobpilot_applications/emails/</code>. Enter your SMTP credentials below to deliver live emails directly to candidates.
             </div>
           `;
@@ -1936,18 +2069,18 @@ HTML_CONTENT = """<!DOCTYPE html>
           resultBox.innerHTML = `<strong>&#10003; Real Email Delivered:</strong> Successfully sent live confirmation email to ${escapeHtml(recipient)}! Check your inbox.`;
         } else if (data.status === 'archived_local') {
           resultBox.style.background = 'var(--warning-bg)';
-          resultBox.style.color = '#b25e00';
+          resultBox.style.color = 'var(--warning-text)';
           resultBox.style.border = '1px solid rgba(255,159,10,0.3)';
           resultBox.innerHTML = `<strong>&#9888; Archived to Disk:</strong> ${escapeHtml(data.message)}`;
         } else {
-          resultBox.style.background = '#ffebee';
-          resultBox.style.color = '#c62828';
+          resultBox.style.background = 'var(--danger-bg)';
+          resultBox.style.color = 'var(--danger-text)';
           resultBox.style.border = '1px solid rgba(255,59,48,0.3)';
           resultBox.innerHTML = `<strong>Delivery Notice:</strong> ${escapeHtml(data.message || data.error)}`;
         }
       } catch (err) {
-        resultBox.style.background = '#ffebee';
-        resultBox.style.color = '#c62828';
+        resultBox.style.background = 'var(--danger-bg)';
+        resultBox.style.color = 'var(--danger-text)';
         resultBox.innerHTML = `Error: ${escapeHtml(err.message)}`;
       } finally {
         btn.disabled = false;
@@ -2114,7 +2247,7 @@ HTML_CONTENT = """<!DOCTYPE html>
           statusBox.className = 'upload-status success';
           statusBox.innerHTML = `
             <strong>&#10003; Parsed Successfully:</strong> ${escapeHtml(file.name)}<br>
-            <span style="font-size:0.75rem; color:#1b5e20">
+            <span style="font-size:0.75rem; color:var(--success-text)">
               ${profile.name ? profile.name + ' &bull; ' : ''}
               ${profile.email ? profile.email + ' &bull; ' : ''}
               ${(profile.skills || []).length} skills extracted
@@ -2126,8 +2259,8 @@ HTML_CONTENT = """<!DOCTYPE html>
       } catch (err) {
         statusBox.className = 'upload-status';
         statusBox.style.display = 'block';
-        statusBox.style.background = '#ffebee';
-        statusBox.style.color = '#c62828';
+        statusBox.style.background = 'var(--danger-bg)';
+        statusBox.style.color = 'var(--danger-text)';
         statusBox.innerHTML = `Upload Error: ${escapeHtml(err.message)}`;
       }
     }
@@ -2264,7 +2397,7 @@ HTML_CONTENT = """<!DOCTYPE html>
             <div class="job-meta">
               <span class="meta-chip salary">$${job.salary ? Number(job.salary).toLocaleString() : 'N/A'}</span>
               <span class="meta-chip">${escapeHtml(job.source || 'Real-Time Web')}</span>
-              ${job.link_verified ? `<span class="meta-chip" style="background:var(--success-bg); color:#248a3d; border-color:rgba(52,199,89,0.25); font-weight:600">&#10003; Verified Live Link</span>` : ''}
+              ${job.link_verified ? `<span class="meta-chip" style="background:var(--success-bg); color:var(--success-text); border-color:rgba(52,199,89,0.25); font-weight:600">&#10003; Verified Live Link</span>` : ''}
               ${(job.skills || []).map(s => `<span class="meta-chip">${escapeHtml(s)}</span>`).join('')}
             </div>
 
@@ -2394,7 +2527,7 @@ HTML_CONTENT = """<!DOCTYPE html>
         const scopeBanner = document.getElementById('appsScopeBanner');
         if (scopeBanner) {
           if (currentUser) {
-            scopeBanner.innerHTML = `<span style="color:#248a3d; font-weight:600">&#10003; Signed in:</span> Showing applications &amp; cover letters saved to <strong>${escapeHtml(currentUser.name)}</strong> (${escapeHtml(currentUser.email)})`;
+            scopeBanner.innerHTML = `<span style="color:var(--success-text); font-weight:600">&#10003; Signed in:</span> Showing applications &amp; cover letters saved to <strong>${escapeHtml(currentUser.name)}</strong> (${escapeHtml(currentUser.email)})`;
           } else {
             scopeBanner.innerHTML = `<span>Guest Session &bull; <a href="#" onclick="openAuthModal('signin'); return false;" style="color:var(--accent); font-weight:600; text-decoration:none;">Sign in</a> or <a href="#" onclick="openAuthModal('signup'); return false;" style="color:var(--accent); font-weight:600; text-decoration:none;">Create account</a> to save applications to your profile</span>`;
           }
@@ -2447,9 +2580,9 @@ HTML_CONTENT = """<!DOCTYPE html>
               <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.73rem; color:var(--text-secondary); margin-top:0.35rem">
                 <span>&#9993; ${escapeHtml(app.applicant_email)}</span>
                 ${emailStatus === 'sent' ? `
-                  <span style="color:#248a3d; font-weight:600">&#10003; Sent</span>
+                  <span style="color:var(--success-text); font-weight:600">&#10003; Sent</span>
                 ` : `
-                  <span style="color:#b25e00">Archived</span>
+                  <span style="color:var(--warning-text)">Archived</span>
                 `}
               </div>
             ` : ''}
@@ -2474,19 +2607,19 @@ HTML_CONTENT = """<!DOCTYPE html>
       let emailBadgeHtml = '';
       if (emailStatus === 'sent') {
         emailBadgeHtml = `
-          <div class="doc-meta-badge" style="background:var(--success-bg); color:#248a3d; border-color:rgba(52,199,89,0.3)">
+          <div class="doc-meta-badge" style="background:var(--success-bg); color:var(--success-text); border-color:rgba(52,199,89,0.3)">
             <strong>✉ Confirmation Email:</strong> Delivered to candidate inbox
           </div>
         `;
       } else if (emailStatus === 'archived_local') {
         emailBadgeHtml = `
-          <div class="doc-meta-badge" style="background:var(--warning-bg); color:#b25e00; border-color:rgba(255,159,10,0.3)">
+          <div class="doc-meta-badge" style="background:var(--warning-bg); color:var(--warning-text); border-color:rgba(255,159,10,0.3)">
             <strong>✉ Confirmation Email:</strong> Archived to disk (Configure SMTP for live send)
           </div>
         `;
       } else {
         emailBadgeHtml = `
-          <div class="doc-meta-badge" style="background:#ffebee; color:#c62828; border-color:rgba(255,59,48,0.3)">
+          <div class="doc-meta-badge" style="background:var(--danger-bg); color:var(--danger-text); border-color:rgba(255,59,48,0.3)">
             <strong>✉ Confirmation Email:</strong> Delivery issue
           </div>
         `;
@@ -2540,7 +2673,7 @@ HTML_CONTENT = """<!DOCTYPE html>
           <div class="doc-meta-badge">
             <strong>Dispatch Channel:</strong> ${escapeHtml(app.submission_channel || 'JobPilot Automated Cloud Gateway')}
           </div>
-          <div class="doc-meta-badge" style="background:var(--success-bg); color:#248a3d; border-color:rgba(52,199,89,0.3)">
+          <div class="doc-meta-badge" style="background:var(--success-bg); color:var(--success-text); border-color:rgba(52,199,89,0.3)">
             <strong>Status:</strong> ${escapeHtml(app.status || 'SUBMITTED')}
           </div>
           ${emailBadgeHtml}
