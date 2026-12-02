@@ -127,7 +127,7 @@ cp service_account.example.json service_account.json
 ```bash
 python app.py
 ```
-Open **[http://127.0.0.1:8000](http://127.0.0.1:8000)** in your browser.
+Open **[http://127.0.0.1:8000](http://127.0.0.1:8000)** in your browser or visit https://job-pilot-ai-ecru.vercel.app/.
 
 ### Option B: Interactive Terminal (CLI)
 ```bash
@@ -141,5 +141,5 @@ python test_workflow.py
 
 ---
 
-## 🔒 Security & Privacy
+## Security & Privacy
 Private Google Cloud service account keys (`service_account.json`), generated candidate receipts, and personal resumes are strictly excluded via `.gitignore` to prevent exposure.
