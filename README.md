@@ -154,4 +154,4 @@ python test_workflow.py
 
 ## Security & Privacy
 Private Google Cloud service account keys (`service_account.json`), generated candidate receipts, and personal resumes are strictly excluded via `.gitignore` to prevent exposure.
-fdgsehe
+
